@@ -69,6 +69,16 @@ This adds the sheet `Rearranged results`, which holds one table per simulation (
 area weighted combination of the tree species per method. If the sheet already exists, nothing is written. Delete
 the sheet first to redo the step.
 
+### Overview of all projects (optional)
+
+```bash
+python Fossagrim/pair_report.py <project_development_folder> [--csv <output.csv>]
+```
+
+Finds every Forvaltningsplan / Heureka results pair in the same subfolder and reports active volume, active area,
+the period 0 Total Extracted Volume of the combined BAU table, and active area × extracted volume / 10. The source
+files are only read. The table is printed and written to `heureka_pairs.csv` (`;` separated, decimal commas).
+
 ### Using the project settings file
 
 `Fossagrim/utils/projects_new.py` runs steps 0, 1 and 3 from the project settings workbook
@@ -79,7 +89,7 @@ file and run it.
 
 | Module | Purpose |
 |---|---|
-| `create_heureka_input_files.py`, `rearrange_heureka_results.py`, `qc_input_pdfs.py` | Command line scripts (see above) |
+| `create_heureka_input_files.py`, `rearrange_heureka_results.py`, `qc_input_pdfs.py`, `pair_report.py` | Command line scripts (see above) |
 | `io/common.py` | Read Excel files, and read/write the semicolon separated Heureka csv files |
 | `io/stands.py` | Forvaltningsplan → Heureka: active stands, averaging, unit conversion, export |
 | `io/heureka_results.py` | Read, rearrange and combine Heureka results; nature and climate effects (PRES − BAU) |
