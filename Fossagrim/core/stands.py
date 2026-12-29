@@ -7,22 +7,107 @@ See https://www.heurekaslu.se/wiki/Import_of_stand_register for the parameters u
 Typical flow (see create_heureka_input_files.py):
     get_active_forests_from_stand()      -> which stands are active, grouped per species
     export_fossagrim_stand_to_heureka()  -> average_over_stands() + arrange_export_of_one_stand() + write_csv_file()
+
+The average stands can be calculated in several ways (see STAND_SOURCES, WEIGHTINGS and MEANS in
+utils/definitions.py). The defaults, source='data', weighting='area' and mean='arithmetic', are the original method.
 """
 import numpy as np
 import pandas as pd
 
 from Fossagrim.core.common import my_float, read_excel, write_csv_file
+from Fossagrim.core.forvaltning import read_forvaltning_sheet
 from Fossagrim.utils.definitions import (
     heureka_mandatory_standdata_keys, heureka_standdata_keys, heureka_standdata_desc,
     fossagrim_keys_to_average_over, fossagrim_keys_to_sum_over, fossagrim_keys_to_most_of,
+    fossagrim_keys_geometric_mean, derived_keys_to_sum_over, derived_keys_to_average_over,
     m3fub_to_m3sk, translate_keys_from_fossagrim_to_heureka,
-    FORVALTNINGSPLAN_DATA_SHEET, FORVALTNINGSPLAN_HEADER_ROW, SPECIES_KEY, UNPRODUCTIVE_SPECIES, SPECIES_NAMES,
-    HEUREKA_SITE_INDEX_SPECIES)
+    FORVALTNINGSPLAN_HEADER_ROW, SPECIES_KEY, UNPRODUCTIVE_SPECIES, SPECIES_NAMES,
+    HEUREKA_SITE_INDEX_SPECIES, STAND_SOURCES, WEIGHTINGS, MEANS, DEFAULT_STAND_SOURCE, DEFAULT_WEIGHTING,
+    DEFAULT_MEAN, ACTIVE_AREA_KEY, ACTIVE_VOLUME_KEY)
 
 # Non-default Heureka keys that are always exported in addition to heureka_mandatory_standdata_keys
 EXTRA_EXPORT_KEYS = ['PlantDensity', 'UserDefinedVariable2_RotationPeriod', 'UserDefinedVariable3_ThinningYear']
 
 DEFAULT_AVERAGE_NAME = 'Avg Stand'
+TREES_PER_DAA_KEY = 'Antall trær pr mål'
+
+
+def check_option(value, options, name):
+    """Raises ValueError if 'value' is not one of 'options'"""
+    if value not in options:
+        raise ValueError('{} must be one of {}, not "{}"'.format(name, ', '.join(options), value))
+
+
+def read_stands(stand_file, source=DEFAULT_STAND_SOURCE, header=None, sheet_name=None):
+    """
+    Reads the stands of the Forvaltningsplan
+
+    :param stand_file:
+        str
+        Full path name of the Forvaltningsplan Excel file
+    :param source:
+        str
+        'data': the data sheet (header and sheet_name can be given, default FORVALTNINGSPLAN_HEADER_ROW and the
+        first sheet). 'forvaltning': the Forvaltning sheet, see core/forvaltning.py (header and sheet_name are
+        ignored)
+    :param header:
+        int
+    :param sheet_name:
+        str or int
+    :return:
+        pandas DataFrame with one row per stand, or None if the file is locked (open in Excel)
+    """
+    check_option(source, STAND_SOURCES, 'source')
+    if source == 'forvaltning':
+        return read_forvaltning_sheet(stand_file)
+    if sheet_name is None:
+        sheet_name = 0  # Reads only first sheet, opposite to pandas default were None reads all sheets.
+    if header is None:
+        header = FORVALTNINGSPLAN_HEADER_ROW
+    return read_excel(stand_file, header, sheet_name)
+
+
+def stand_weights(table, rows, weighting=DEFAULT_WEIGHTING):
+    """
+    The weight of each stand in 'rows' (row indexes of 'table') when averaging:
+        'area':   active area ('Prod.areal')
+        'volume': active volume ('Active volume' when the table has it (Forvaltning sheet), otherwise 'Total')
+        'trees':  number of active trees, 'Antall trær pr mål' x active area
+    """
+    check_option(weighting, WEIGHTINGS, 'weighting')
+    area = np.array([my_float(_x) for _x in table[ACTIVE_AREA_KEY].iloc[rows]])
+    if weighting == 'area':
+        return area
+    if weighting == 'volume':
+        volume_key = ACTIVE_VOLUME_KEY if ACTIVE_VOLUME_KEY in table.keys() else 'Total'
+        return np.array([my_float(_x) for _x in table[volume_key].iloc[rows]])
+    return area * np.array([my_float(_x) for _x in table[TREES_PER_DAA_KEY].iloc[rows]])
+
+
+def weighted_mean(values, weights, geometric=False, label=''):
+    """
+    Weighted arithmetic mean sum(w * x) / sum(w), or weighted geometric mean exp(sum(w * ln(x)) / sum(w)).
+    The geometric mean requires all values > 0; otherwise a ValueError naming 'label' is raised.
+    """
+    if not geometric:
+        return np.sum(weights * values) / np.sum(weights)
+    if np.any(~(values > 0)):
+        raise ValueError('The geometric mean of {} needs values > 0, but got {}'.format(
+            label, ', '.join(str(_x) for _x in values[~(values > 0)])))
+    return np.exp(np.sum(weights * np.log(values)) / np.sum(weights))
+
+
+def average_description(source=DEFAULT_STAND_SOURCE, weighting=DEFAULT_WEIGHTING, mean=DEFAULT_MEAN):
+    """
+    Short description of how the average stands were calculated, used in the Note column of the Heureka csv file.
+    The original method gives 'Area weighted average', e.g. 'Volume weighted geometric average (Forvaltning sheet)'
+    """
+    text = '{} weighted {}average'.format(
+        {'area': 'Area', 'volume': 'Volume', 'trees': 'Number of trees'}[weighting],
+        'geometric ' if mean == 'geometric' else '')
+    if source != DEFAULT_STAND_SOURCE:
+        text += ' ({} sheet)'.format(source.capitalize())
+    return text
 
 
 def arrange_export_of_one_stand(row_index, table, extra_keywords_list=None, unique_id=None):
@@ -119,15 +204,20 @@ def matched_average_groups(average_over, table, stand_id_key):
     return [group for group in average_over if len(_rows_in_group(table, stand_id_key, average_over[group])) > 0]
 
 
-def average_over_stands(average_over, table, stand_id_key, average_name, verbose=False):
+def average_over_stands(average_over, table, stand_id_key, average_name, verbose=False,
+                        weighting=DEFAULT_WEIGHTING, mean=DEFAULT_MEAN):
     """
-    Calculates one area weighted "average stand" for each group of stands.
+    Calculates one weighted "average stand" for each group of stands.
 
     How each column is treated is decided by the lists in utils/definitions.py:
         'Fossagrim ID', 'Bestand':           set to '<average_name><group name>'
-        fossagrim_keys_to_sum_over:          sum over the stands
-        fossagrim_keys_to_average_over:      area ('Prod.areal') weighted average
-        fossagrim_keys_to_most_of:           the value of the stand that is closest to the area weighted average
+        fossagrim_keys_to_sum_over, derived_keys_to_sum_over:
+                                             sum over the stands
+        fossagrim_keys_to_average_over, derived_keys_to_average_over:
+                                             weighted average (see 'weighting'). With mean='geometric', the
+                                             columns in fossagrim_keys_geometric_mean use the weighted geometric
+                                             mean, all others the arithmetic mean
+        fossagrim_keys_to_most_of:           the value of the stand that is closest to the weighted average
         all other columns:                   copied from the first stand in the group
 
     :param average_over:
@@ -150,11 +240,19 @@ def average_over_stands(average_over, table, stand_id_key, average_name, verbose
         '<average_name>Spruce'
     :param verbose:
         bool
+    :param weighting:
+        str
+        What the averages are weighted by, one of WEIGHTINGS (see stand_weights()). Default 'area'
+    :param mean:
+        str
+        'arithmetic' (default) or 'geometric'
     :return:
         pandas DataFrame
         Same columns as the input table, with one row for each group in 'average_over' that matched at least
         one stand (groups without any matching stands are skipped with a warning)
     """
+    check_option(weighting, WEIGHTINGS, 'weighting')
+    check_option(mean, MEANS, 'mean')
     avg_table = pd.DataFrame(columns=[_key.strip() for _key in table.keys()])
 
     for avg_group in average_over:
@@ -166,8 +264,10 @@ def average_over_stands(average_over, table, stand_id_key, average_name, verbose
             print('WARNING, no match for average group {}'.format(avg_group))
             continue
 
-        area = np.array([my_float(_x) for _x in table['Prod.areal'].iloc[average_ind]])
-        total_area = np.sum(area)
+        weights = stand_weights(table, average_ind, weighting)
+        if not np.sum(weights) > 0:
+            raise ValueError('The {} weights of the stands in group {} do not sum to a positive number'.format(
+                weighting, avg_group))
 
         this_row_of_data = []
         for key in table.keys():
@@ -175,17 +275,19 @@ def average_over_stands(average_over, table, stand_id_key, average_name, verbose
             if key.strip() in ['Fossagrim ID', 'Bestand']:
                 this_data = '{}{}'.format(average_name, avg_group)
                 rule = 'Name'
-            elif key.strip() in fossagrim_keys_to_sum_over:
+            elif key.strip() in fossagrim_keys_to_sum_over + derived_keys_to_sum_over:
                 this_data = np.sum([my_float(_x) for _x in column])
                 rule = 'Sum over'
-            elif key.strip() in fossagrim_keys_to_average_over:
-                this_data = np.sum(area * np.array([my_float(_x) for _x in column])) / total_area
-                rule = 'Average over'
+            elif key.strip() in fossagrim_keys_to_average_over + derived_keys_to_average_over:
+                geometric = mean == 'geometric' and key.strip() in fossagrim_keys_geometric_mean
+                this_data = weighted_mean(np.array([my_float(_x) for _x in column]), weights, geometric,
+                                          label='"{}" in group {}'.format(key.strip().replace('\n', ' '), avg_group))
+                rule = 'Geometric average over' if geometric else 'Average over'
             elif key.strip() in fossagrim_keys_to_most_of:
-                # An area weighted 'most of': pick the original value closest to the area weighted average
+                # A weighted 'most of': pick the original value closest to the weighted average
                 values = np.array([my_float(_x) for _x in column])
-                area_weighted_average = np.sum(values * area) / total_area
-                ind = np.argmin((values - area_weighted_average) ** 2)
+                weighted_average = weighted_mean(values, weights)
+                ind = np.argmin((values - weighted_average) ** 2)
                 this_data = column.iloc[ind]
                 rule = 'Most of'
             else:
@@ -202,7 +304,8 @@ def average_over_stands(average_over, table, stand_id_key, average_name, verbose
 
 def export_fossagrim_stand_to_heureka(read_from_file, write_to_file, this_stand_only=None, average_over=None,
                                       stand_id_key=None, header=None, sheet_name=None, average_name=None,
-                                      verbose=False, unique_id=None):
+                                      verbose=False, unique_id=None, source=DEFAULT_STAND_SOURCE,
+                                      weighting=DEFAULT_WEIGHTING, mean=DEFAULT_MEAN):
     """
     Load a Fossagrim stand data file (Forvaltningsplan / Bestandsutvalg) and write a stand register csv file
     which Heureka can import.
@@ -232,10 +335,10 @@ def export_fossagrim_stand_to_heureka(read_from_file, write_to_file, this_stand_
         Key that is used to identify the stands used in 'average_over' and 'this_stand_only'. Default 'Bestand'
     :param header:
         int
-        Zero-based row index of the column names. Default FORVALTNINGSPLAN_HEADER_ROW
+        Zero-based row index of the column names. Default FORVALTNINGSPLAN_HEADER_ROW. Only used with source='data'
     :param sheet_name:
         str or int
-        Default: the first sheet
+        Default: the first sheet. Only used with source='data'
     :param average_name:
         str
         Prefix of the names of the average stands, see average_over_stands(). Default 'Avg Stand'
@@ -245,20 +348,25 @@ def export_fossagrim_stand_to_heureka(read_from_file, write_to_file, this_stand_
         str or int
         When not None, it is stored in column "UniqueID" (column DA when opened in Excel) for each exported stand.
         It is used as an identifier in the Woods platform to allow us to separate between different versions
+    :param source:
+        str
+        Sheet the stands are read from, 'data' (default) or 'forvaltning', see read_stands()
+    :param weighting:
+        str
+        What the average stands are weighted by, see average_over_stands(). Default 'area'
+    :param mean:
+        str
+        'arithmetic' (default) or 'geometric', see average_over_stands()
     :return:
         int
         Number of stands written, or None if the Forvaltningsplan could not be read
     """
     if stand_id_key is None:
         stand_id_key = 'Bestand'
-    if sheet_name is None:
-        sheet_name = 0  # Reads only first sheet, opposite to pandas default were None reads all sheets.
-    if header is None:
-        header = FORVALTNINGSPLAN_HEADER_ROW
     if average_name is None:
         average_name = DEFAULT_AVERAGE_NAME
 
-    table = read_excel(read_from_file, header, sheet_name)
+    table = read_stands(read_from_file, source, header=header, sheet_name=sheet_name)
     if table is None:
         print('WARNING, stands could not be loaded from {}'.format(read_from_file))
         return None
@@ -269,9 +377,11 @@ def export_fossagrim_stand_to_heureka(read_from_file, write_to_file, this_stand_
         this_stand_only = None
         # The notes must be built from the groups that actually ended up in the averaged table
         groups = matched_average_groups(average_over, table, stand_id_key)
-        table = average_over_stands(average_over, table, stand_id_key, average_name, verbose=verbose)
+        table = average_over_stands(average_over, table, stand_id_key, average_name, verbose=verbose,
+                                    weighting=weighting, mean=mean)
+        description = average_description(source, weighting, mean)
         notes = [
-            'Area weighted average for {} of stands {}'.format(_key, ', '.join([str(_x) for _x in average_over[_key]]))
+            '{} for {} of stands {}'.format(description, _key, ', '.join([str(_x) for _x in average_over[_key]]))
             for _key in groups]
 
     extra_keywords_list = list(EXTRA_EXPORT_KEYS)
@@ -307,10 +417,11 @@ def export_fossagrim_stand_to_heureka(read_from_file, write_to_file, this_stand_
     return number_of_stands_written
 
 
-def get_active_forests_from_stand(stand_file, stand_id_key=None, header=None, sheet_name=None):
+def get_active_forests_from_stand(stand_file, stand_id_key=None, header=None, sheet_name=None,
+                                  source=DEFAULT_STAND_SOURCE):
     """
     Reads the Forvaltningsplan and finds the active stands (column 'Volum status' == 1), groups them by their
-    dominant tree species, and calculates the productive area of each species group
+    dominant tree species, and calculates the active area of each species group
 
     :param stand_file:
         str
@@ -320,29 +431,36 @@ def get_active_forests_from_stand(stand_file, stand_id_key=None, header=None, sh
         Column used to identify the stands. Default 'Bestand'
     :param header:
         int
-        Default FORVALTNINGSPLAN_HEADER_ROW
+        Default FORVALTNINGSPLAN_HEADER_ROW. Only used with source='data'
     :param sheet_name:
         str or int
-        Default: the first sheet
+        Default: the first sheet. Only used with source='data'
+    :param source:
+        str
+        Sheet the stands are read from, 'data' (default) or 'forvaltning', see read_stands(). With 'forvaltning',
+        the active areas include the harvest share
     :return:
         dict, dict, dict   (or None if the file could not be read)
         active_forests:              {'Spruce': [stand ids], 'Pine': [...], ...}
-        active_prod_areal:           {'Spruce': [productive area (daa) of each stand], ...}
+        active_prod_areal:           {'Spruce': [active area (daa) of each stand], ...}
         active_prod_areal_fractions: {'Spruce': fraction of total active area, ...}
         Species without any active stands are left out.
     """
     if stand_id_key is None:
         stand_id_key = 'Bestand'
-    if sheet_name is None:
-        sheet_name = 0  # Reads only first sheet, opposite to pandas default were None reads all sheets.
-    if header is None:
-        header = FORVALTNINGSPLAN_HEADER_ROW
 
-    table = read_excel(stand_file, header, sheet_name)
+    table = read_stands(stand_file, source, header=header, sheet_name=sheet_name)
     if table is None:
         print('WARNING, stands could not be loaded from {}'.format(stand_file))
         return None
+    return active_forests_from_table(table, stand_id_key, stand_file)
 
+
+def active_forests_from_table(table, stand_id_key, name='the stand table'):
+    """
+    The active stands of a stand table (as read with read_stands()), see get_active_forests_from_stand().
+    'name' (e.g. the file name) is only used in error messages.
+    """
     active_forests = {species: [] for species in SPECIES_NAMES}
     active_prod_areal = {species: [] for species in SPECIES_NAMES}  # Unit daa in Forvaltningsplan
 
@@ -357,7 +475,7 @@ def get_active_forests_from_stand(stand_file, stand_id_key=None, header=None, sh
             raise ValueError('Active stand {} has an unrecognized tree species "{}" in column "{}"'.format(
                 stand_id, table[SPECIES_KEY][i], SPECIES_KEY.replace('\n', ' ')))
         active_forests[this_wood_species].append(stand_id)
-        active_prod_areal[this_wood_species].append(my_float(table['Prod.areal'][i]))
+        active_prod_areal[this_wood_species].append(my_float(table[ACTIVE_AREA_KEY][i]))
 
     # Remove wood species without active stands
     for key in list(active_forests.keys()):
@@ -368,7 +486,7 @@ def get_active_forests_from_stand(stand_file, stand_id_key=None, header=None, sh
     tot_area_per_species = {key: sum(value) for key, value in active_prod_areal.items()}
     tot_area = sum(tot_area_per_species.values())
     if tot_area <= 0:
-        raise ValueError('No active stands with a positive productive area found in {}'.format(stand_file))
+        raise ValueError('No active stands with a positive productive area found in {}'.format(name))
     active_prod_areal_fractions = {key: value / tot_area for key, value in tot_area_per_species.items()}
 
     return active_forests, active_prod_areal, active_prod_areal_fractions

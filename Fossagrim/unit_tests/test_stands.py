@@ -1,8 +1,11 @@
+import math
+
 import pytest
 
 from Fossagrim.core.common import read_excel, read_csv_file
 from Fossagrim.core.stands import (arrange_export_of_one_stand, average_over_stands, export_fossagrim_stand_to_heureka,
-                                 get_active_forests_from_stand, matched_average_groups, EXTRA_EXPORT_KEYS)
+                                 get_active_forests_from_stand, matched_average_groups, average_description,
+                                 weighted_mean, EXTRA_EXPORT_KEYS)
 from Fossagrim.unit_tests.conftest import DEFAULT_STANDS, stand_row, write_forvaltningsplan
 
 ID = 'Fossagrim ID'
@@ -130,3 +133,83 @@ def test_get_active_forests_without_active_stands(tmp_path):
     f = write_forvaltningsplan(str(tmp_path / 'f.xlsx'), [DEFAULT_STANDS[3]])
     with pytest.raises(ValueError, match='No active stands'):
         get_active_forests_from_stand(f, stand_id_key=ID, sheet_name='data')
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Weighting and mean options. The two active spruce stands of DEFAULT_STANDS are
+#   1-1: Prod.areal 10, Total 200, År 60, Antall trær pr mål 80
+#   2-1: Prod.areal 30, Total 600, År 80, Antall trær pr mål 80
+# ---------------------------------------------------------------------------------------------------------------
+SPRUCE = {'Spruce': ['1-1', '2-1']}
+
+
+def test_default_options_are_the_original_method(stand_table):
+    default = average_over_stands(SPRUCE, stand_table, ID, '')
+    explicit = average_over_stands(SPRUCE, stand_table, ID, '', weighting='area', mean='arithmetic')
+    assert default.equals(explicit)
+
+
+def test_volume_weighting(stand_table):
+    stand_table.loc[0, 'Total'] = 600.  # equal volumes -> plain average of the two stands
+    avg = average_over_stands(SPRUCE, stand_table, ID, '', weighting='volume').iloc[0]
+    assert avg['År'] == pytest.approx((60. + 80.) / 2)
+    assert avg['Prod.areal'] == pytest.approx(40.)  # sums are not weighted
+
+
+def test_trees_weighting(stand_table):
+    stand_table.loc[0, 'Antall trær pr mål'] = 160.  # weights 10 * 160 = 1600 and 30 * 80 = 2400
+    avg = average_over_stands(SPRUCE, stand_table, ID, '', weighting='trees').iloc[0]
+    assert avg['År'] == pytest.approx((1600. * 60 + 2400. * 80) / 4000.)
+
+
+def test_most_of_uses_the_weighting(stand_table):
+    # Area weighted Markslag is 13.75 -> 14, but with equal volumes it is 13.5 -> the first closest value, 13
+    stand_table.loc[0, 'Total'] = 600.
+    assert average_over_stands(SPRUCE, stand_table, ID, '').iloc[0]['Markslag'] == 14
+    assert average_over_stands(SPRUCE, stand_table, ID, '', weighting='volume').iloc[0]['Markslag'] == 13
+
+
+def test_geometric_mean_only_for_listed_columns(stand_table):
+    stand_table.loc[1, 'Middelhøyde'] = 32.  # heights 18 and 32, area weights 10 and 30
+    avg = average_over_stands(SPRUCE, stand_table, ID, '', mean='geometric').iloc[0]
+    assert avg['Middelhøyde'] == pytest.approx(math.exp((10 * math.log(18.) + 30 * math.log(32.)) / 40.))
+    assert avg['År'] == pytest.approx(75.)  # not in fossagrim_keys_geometric_mean: arithmetic
+    arithmetic = average_over_stands(SPRUCE, stand_table, ID, '').iloc[0]
+    assert arithmetic['Middelhøyde'] == pytest.approx((10 * 18. + 30 * 32.) / 40.)
+    assert avg['Middelhøyde'] < arithmetic['Middelhøyde']
+
+
+def test_geometric_mean_needs_positive_values(stand_table):
+    stand_table.loc[0, 'Gjennomsnitts diameter'] = 0.
+    with pytest.raises(ValueError, match='Gjennomsnitts diameter'):
+        average_over_stands(SPRUCE, stand_table, ID, '', mean='geometric')
+    # The arithmetic mean accepts it
+    assert average_over_stands(SPRUCE, stand_table, ID, '').iloc[0]['Gjennomsnitts diameter'] == \
+        pytest.approx(30. * 25. / 40.)
+
+
+def test_weighted_mean():
+    import numpy as np
+    assert weighted_mean(np.array([2., 8.]), np.array([1., 1.])) == pytest.approx(5.)
+    assert weighted_mean(np.array([2., 8.]), np.array([1., 1.]), geometric=True) == pytest.approx(4.)
+
+
+@pytest.mark.parametrize('option', [{'weighting': 'height'}, {'mean': 'harmonic'}])
+def test_unknown_options_are_rejected(stand_table, option):
+    with pytest.raises(ValueError, match='must be one of'):
+        average_over_stands(SPRUCE, stand_table, ID, '', **option)
+
+
+def test_average_description():
+    assert average_description() == 'Area weighted average'
+    assert average_description('forvaltning', 'volume', 'geometric') == \
+        'Volume weighted geometric average (Forvaltning sheet)'
+    assert average_description('data', 'trees') == 'Number of trees weighted average'
+
+
+def test_export_with_options_writes_the_method_in_the_note(forvaltningsplan_file, tmp_path):
+    csv_file = str(tmp_path / 'Averaged stand data.csv')
+    export_fossagrim_stand_to_heureka(forvaltningsplan_file, csv_file, average_over=SPRUCE, stand_id_key=ID,
+                                      sheet_name='data', average_name='P1 ', weighting='trees', mean='geometric')
+    data, _ = read_csv_file(csv_file)
+    assert data['Note'] == ['Number of trees weighted geometric average for Spruce of stands 1-1, 2-1']
