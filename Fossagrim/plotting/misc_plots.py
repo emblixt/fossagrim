@@ -111,7 +111,7 @@ def plot_from_heureka_results(result_file, sheets, params=None, ax=None, x_key='
     diff = None
     width = kwargs.pop('width', 4.0)
 
-    from Fossagrim.io.heureka_results import read_raw_heureka_results
+    from Fossagrim.core.heureka_results import read_raw_heureka_results
 
     # read the different sheets from the results Excel file
     data = []

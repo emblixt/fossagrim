@@ -8,8 +8,8 @@ import numpy as np
 import openpyxl
 import pytest
 
-from Fossagrim.io.common import read_excel, read_csv_file
-from Fossagrim.io.stands import get_active_forests_from_stand, average_over_stands
+from Fossagrim.core.common import read_excel, read_csv_file
+from Fossagrim.core.stands import get_active_forests_from_stand, average_over_stands
 from Fossagrim.utils.definitions import fossagrim_standdata_keys
 from Fossagrim.unit_tests.conftest import REAL_PROJECT_NAME
 
@@ -64,7 +64,7 @@ def test_real_project_settings(real_forvaltningsplan, tmp_path):
 # ---------------------------------------------------------------------------------------------------------------
 
 def test_real_read_raw_heureka_results(real_heureka_results):
-    from Fossagrim.io.heureka_results import read_raw_heureka_results, TOTAL_CARBON
+    from Fossagrim.core.heureka_results import read_raw_heureka_results, TOTAL_CARBON
 
     # The BAU sheets start with sub-periods (years 0, 1, 2) for FinalFelling, SoilPreparation and Planting
     bau = read_raw_heureka_results(real_heureka_results, REAL_PROJECT_NAME + ' Spruce BAU')
@@ -92,7 +92,7 @@ def test_real_sheet_names_match_project_settings(real_forvaltningsplan, real_heu
 
 def test_real_rearrange_heureka_results(real_forvaltningsplan, real_heureka_results, tmp_path):
     from Fossagrim.create_heureka_input_files import project_settings
-    from Fossagrim.io.heureka_results import (read_raw_heureka_results, rearrange_raw_heureka_results,
+    from Fossagrim.core.heureka_results import (read_raw_heureka_results, rearrange_raw_heureka_results,
                                               read_rearranged_heureka_results, TOTAL_CARBON)
     from Fossagrim.utils.monetization_parameters import variables_used_in_monetization
 
@@ -124,7 +124,7 @@ def test_real_rearrange_heureka_results(real_forvaltningsplan, real_heureka_resu
 
 
 def test_real_nature_and_climate_effect(real_heureka_results):
-    from Fossagrim.io.heureka_results import get_nature_and_climate_effect
+    from Fossagrim.core.heureka_results import get_nature_and_climate_effect
 
     # Regression values: 30 year sums of PRES - BAU, as calculated when this test was written
     carbon, dead_wood, recreation = get_nature_and_climate_effect(real_heureka_results, REAL_PROJECT_NAME + ' Spruce')

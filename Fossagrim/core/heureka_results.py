@@ -26,7 +26,7 @@ import os
 import numpy as np
 import pandas as pd
 
-from Fossagrim.io.common import get_row_index, my_str, read_excel, write_csv_file
+from Fossagrim.core.common import get_row_index, my_str, read_excel, write_csv_file
 from Fossagrim.utils.definitions import (
     heureka_standdata_keys, heureka_standdata_desc, HEUREKA_PERIOD_LENGTH, REARRANGED_RESULTS_SHEET,
     HEUREKA_CSV_ENCODING)

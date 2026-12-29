@@ -2,7 +2,7 @@ import openpyxl
 import pandas as pd
 import pytest
 
-from Fossagrim.io.heureka_results import (read_raw_heureka_results, rearrange_raw_heureka_results,
+from Fossagrim.core.heureka_results import (read_raw_heureka_results, rearrange_raw_heureka_results,
                                           read_rearranged_heureka_results, combine_tables,
                                           combine_raw_heureka_results, get_nature_and_climate_effect,
                                           TOTAL_CARBON, SOIL_CARBON)

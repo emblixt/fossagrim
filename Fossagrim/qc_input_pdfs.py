@@ -40,7 +40,7 @@ import numpy as np
 # Make the Fossagrim package importable when this file is run as a script
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from Fossagrim.io.common import read_excel  # noqa: E402
+from Fossagrim.core.common import read_excel  # noqa: E402
 from Fossagrim.utils.definitions import FORVALTNINGSPLAN_QC_SHEET, FORVALTNINGSPLAN_QC_HEADER_ROW  # noqa: E402
 
 # Numeric columns of the Forvaltning sheet that must be possible to sum

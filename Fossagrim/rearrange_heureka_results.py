@@ -22,7 +22,7 @@ import sys
 # Make the Fossagrim package importable when this file is run as a script
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import Fossagrim.io.fossagrim_io as fio  # noqa: E402
+import Fossagrim.core.fossagrim_io as fio  # noqa: E402
 from Fossagrim.create_heureka_input_files import project_settings  # noqa: E402
 
 

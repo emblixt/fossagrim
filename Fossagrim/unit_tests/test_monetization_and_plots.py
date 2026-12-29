@@ -4,8 +4,8 @@ import os
 import openpyxl
 import pandas as pd
 
-from Fossagrim.io.common import read_excel
-from Fossagrim.io.monetization import modify_monetization_file
+from Fossagrim.core.common import read_excel
+from Fossagrim.core.monetization import modify_monetization_file
 from Fossagrim.plotting.misc_plots import plot_raw_data, qc_stand_data, list_duplicates
 
 

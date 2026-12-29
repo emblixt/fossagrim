@@ -11,7 +11,7 @@ Edit the variables under `if __name__ == '__main__':` and run this file:
 import os
 
 import Fossagrim.plotting.misc_plots as fpp
-import Fossagrim.io.fossagrim_io as fio
+import Fossagrim.core.fossagrim_io as fio
 from Fossagrim.utils.definitions import FORVALTNINGSPLAN_DATA_SHEET, FORVALTNINGSPLAN_HEADER_ROW
 from Fossagrim.utils.project_setup import (
     averaged_stand_csv_file, build_result_sheets, build_combine_sheets, create_empty_results_file)

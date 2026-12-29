@@ -4,7 +4,7 @@ import os
 import openpyxl
 import pytest
 
-from Fossagrim.io.common import read_csv_file
+from Fossagrim.core.common import read_csv_file
 from Fossagrim.utils.project_setup import build_result_sheets, build_combine_sheets, sheet_name_prefix
 from Fossagrim.unit_tests.conftest import raw_heureka_rows, write_heureka_results, run_script
 

@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from Fossagrim.io.common import (my_float, my_str, my_str_to_float, get_row_index, read_excel, write_csv_file,
+from Fossagrim.core.common import (my_float, my_str, my_str_to_float, get_row_index, read_excel, write_csv_file,
                                  read_csv_file)
 from Fossagrim.utils.definitions import heureka_standdata_keys, heureka_standdata_desc
 from Fossagrim.unit_tests.conftest import UNIT_TEST_DIR

@@ -8,7 +8,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import openpyxl
 
-import Fossagrim.io.fossagrim_io as fio
+import Fossagrim.core.fossagrim_io as fio
 import Fossagrim.legacy.legacy_io as legacy_io
 from Fossagrim.utils.definitions import heureka_standdata_keys, heureka_standdata_desc
 

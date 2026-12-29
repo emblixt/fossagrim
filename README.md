@@ -1,5 +1,6 @@
-# fossagrim
+# Fossagrim core design
 
+The scripts in the 
 Scripts that prepare input to, and handle results from, the forest growth simulator
 [Heureka](https://www.heurekaslu.se) for Fossagrim's project forests.
 
@@ -90,11 +91,11 @@ file and run it.
 | Module | Purpose |
 |---|---|
 | `create_heureka_input_files.py`, `rearrange_heureka_results.py`, `qc_input_pdfs.py`, `pair_report.py` | Command line scripts (see above) |
-| `io/common.py` | Read Excel files, and read/write the semicolon separated Heureka csv files |
-| `io/stands.py` | Forvaltningsplan → Heureka: active stands, averaging, unit conversion, export |
-| `io/heureka_results.py` | Read, rearrange and combine Heureka results; nature and climate effects (PRES − BAU) |
-| `io/monetization.py` | The monetization Excel workbook (currently only used by the legacy workflow) |
-| `io/fossagrim_io.py` | Backwards compatible entry point that re-exports all of the above |
+| `core/common.py` | Read Excel files, and read/write the semicolon separated Heureka csv files |
+| `core/stands.py` | Forvaltningsplan → Heureka: active stands, averaging, unit conversion, export |
+| `core/heureka_results.py` | Read, rearrange and combine Heureka results; nature and climate effects (PRES − BAU) |
+| `core/monetization.py` | The monetization Excel workbook (currently only used by the legacy workflow) |
+| `core/fossagrim_io.py` | Backwards compatible entry point that re-exports all of the above |
 | `utils/definitions.py` | Column names, Heureka keys, sheet names, averaging rules, colors |
 | `utils/project_setup.py` | File and sheet naming conventions shared by the scripts |
 | `utils/monetization_parameters.py` | Excel formulas of the monetization workbook |
@@ -103,7 +104,7 @@ file and run it.
 
 ### How stands are averaged
 
-`io/stands.py: average_over_stands()` treats each Forvaltningsplan column according to the lists in
+`core/stands.py: average_over_stands()` treats each Forvaltningsplan column according to the lists in
 `utils/definitions.py`:
 
 * `fossagrim_keys_to_sum_over` (area and volumes): summed

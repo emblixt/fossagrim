@@ -11,7 +11,7 @@ Typical flow (see create_heureka_input_files.py):
 import numpy as np
 import pandas as pd
 
-from Fossagrim.io.common import my_float, read_excel, write_csv_file
+from Fossagrim.core.common import my_float, read_excel, write_csv_file
 from Fossagrim.utils.definitions import (
     heureka_mandatory_standdata_keys, heureka_standdata_keys, heureka_standdata_desc,
     fossagrim_keys_to_average_over, fossagrim_keys_to_sum_over, fossagrim_keys_to_most_of,

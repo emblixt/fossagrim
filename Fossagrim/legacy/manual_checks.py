@@ -12,9 +12,9 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 import Fossagrim.plotting.misc_plots as fpp
-import Fossagrim.io.fossagrim_io as fio_shim
+import Fossagrim.core.fossagrim_io as fio_shim
 import Fossagrim.utils.projects_new as projects_new
-from Fossagrim.io.fossagrim_io import *  # noqa: F401,F403
+from Fossagrim.core.fossagrim_io import *  # noqa: F401,F403
 from Fossagrim.legacy.legacy_io import *  # noqa: F401,F403
 from Fossagrim.utils.definitions import heureka_standdata_keys, heureka_standdata_desc
 from Fossagrim.utils.monetization_parameters import variables_used_in_monetization

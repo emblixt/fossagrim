@@ -19,7 +19,7 @@ import openpyxl
 import pandas as pd
 from openpyxl.workbook.defined_name import DefinedName
 
-from Fossagrim.io.common import read_excel
+from Fossagrim.core.common import read_excel
 from Fossagrim.utils.monetization_parameters import (
     parameters, calculation_part1, resampled_section, money_value, cbo_flow, project_benefits, buffer,
     fossagrim_values, forest_owner_values)

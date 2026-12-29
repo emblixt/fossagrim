@@ -1,5 +1,5 @@
 """
-LEGACY functions that used to live in Fossagrim/io/fossagrim_io.py.
+LEGACY functions that used to live in Fossagrim/core/fossagrim_io.py.
 
 They are no longer used by the active workflow (create_heureka_input_files.py, rearrange_heureka_results.py,
 qc_input_pdfs.py, utils/projects_new.py), and are kept for reference only. They are not covered by unit tests.
@@ -11,8 +11,8 @@ import numpy as np
 import openpyxl
 
 import Fossagrim.plotting.misc_plots as fpp
-from Fossagrim.io.common import read_excel, write_csv_file
-from Fossagrim.io.stands import average_over_stands
+from Fossagrim.core.common import read_excel, write_csv_file
+from Fossagrim.core.stands import average_over_stands
 from Fossagrim.utils.definitions import heureka_treatment_keys, heureka_treatment_desc
 
 

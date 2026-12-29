@@ -7,7 +7,7 @@ setup(
     version=verstr,
     packages=[
         'Fossagrim',
-        'Fossagrim.io',
+        'Fossagrim.core',
         'Fossagrim.legacy',
         'Fossagrim.plotting',
         'Fossagrim.unit_tests',

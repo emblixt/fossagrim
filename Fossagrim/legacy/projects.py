@@ -7,7 +7,7 @@ import pandas as pd
 import openpyxl
 # from copy import deepcopy
 import Fossagrim.plotting.misc_plots as fpp
-import Fossagrim.io.fossagrim_io as fio
+import Fossagrim.core.fossagrim_io as fio
 import Fossagrim.legacy.legacy_io as legacy_io
 
 methods = ['BAU', 'PRES']  # "Business as usual" and "Preservation"

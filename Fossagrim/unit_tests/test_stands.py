@@ -1,7 +1,7 @@
 import pytest
 
-from Fossagrim.io.common import read_excel, read_csv_file
-from Fossagrim.io.stands import (arrange_export_of_one_stand, average_over_stands, export_fossagrim_stand_to_heureka,
+from Fossagrim.core.common import read_excel, read_csv_file
+from Fossagrim.core.stands import (arrange_export_of_one_stand, average_over_stands, export_fossagrim_stand_to_heureka,
                                  get_active_forests_from_stand, matched_average_groups, EXTRA_EXPORT_KEYS)
 from Fossagrim.unit_tests.conftest import DEFAULT_STANDS, stand_row, write_forvaltningsplan
 
