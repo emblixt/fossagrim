@@ -1,10 +1,9 @@
 # Install with: pip install -r requirements.txt
 # Keep in sync with install_requires / extras_require in setup.py
 numpy>=1.16.0
-# pandas 2.3.3 (the last 2.x release) is the version used with the project's Python 3.9; pandas 3 needs Python >= 3.11.
-# The unit tests also pass with pandas 3.1.2 (its 'str' dtype for text columns is handled), but pandas 3 has not
-# been used on real projects yet, so it is kept out for now.
-pandas>=2.0,<3
+# pandas 2 and 3 are both supported. With Python 3.9 pip installs pandas 2.3.3 (pandas 3 needs Python >= 3.11).
+# The unit tests pass with pandas 2.3.3 and 3.1.2.
+pandas>=2.0
 matplotlib>=3.0.2
 openpyxl>=3.1
 xlsxwriter>=3.0

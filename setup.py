@@ -25,7 +25,7 @@ setup(
     python_requires='>=3.9',
     install_requires=[
         'numpy>=1.16.0',
-        'pandas>=2.0,<3',  # pandas 3 not used on real projects yet, see requirements.txt
+        'pandas>=2.0',  # pandas 2 and 3, see requirements.txt
         'matplotlib>=3.0.2',
         'openpyxl>=3.1',
         'xlsxwriter>=3.0',

@@ -5,8 +5,8 @@ organised, see `README.md` and `docs/core_design.md`; this file only records thi
 
 ## Environment
 - The project uses **Python 3.9**. Install with `pip install -r requirements.txt` (or `pip install -e .[test]`).
-- pandas is pinned to `pandas>=2.0,<3` (2.3.3 with Python 3.9; pandas 3 needs Python >= 3.11). The unit tests also
-  pass with pandas 3.1.2, but pandas 3 has not been used on real projects yet.
+- pandas 2 and 3 are both supported (`pandas>=2.0`). Python 3.9 gets pandas 2.3.3, as pandas 3 needs
+  Python >= 3.11. The unit tests pass with pandas 2.3.3 and 3.1.2. Keep the code working with both.
 - pandas 3 stores text columns as the new `str` dtype instead of `object`. Never test for text with
   `dtype == 'object'`; use `pd.api.types.is_numeric_dtype(...)` (or `is_string_dtype`), as in
   `Fossagrim/plotting/misc_plots.py: qc_stand_data()`.
