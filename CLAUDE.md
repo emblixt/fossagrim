@@ -10,6 +10,13 @@ organised, see `README.md` and `docs/core_design.md`; this file only records thi
 - pandas 3 stores text columns as the new `str` dtype instead of `object`. Never test for text with
   `dtype == 'object'`; use `pd.api.types.is_numeric_dtype(...)` (or `is_string_dtype`), as in
   `Fossagrim/plotting/misc_plots.py: qc_stand_data()`.
+- Python 3.9 gets at most matplotlib 3.9.4, which lacks newer arguments such as `boxplot(orientation=...)`
+  (matplotlib >= 3.10, where `vert=` is deprecated). Pick the keyword from the installed signature, as
+  `HORIZONTAL_BOXPLOT` in `plotting/misc_plots.py` does, rather than raising the minimum version.
+- The system Pythons on the Windows machine have neither pytest nor the dependencies, and PyCharm's interpreter
+  belongs to another project. To run the tests, create a throwaway venv (outside the repo) and
+  `pip install -r requirements.txt`. Testing with both pandas 2.3.3 + matplotlib 3.9.4 (what Python 3.9 gets) and
+  the latest pandas 3 + matplotlib has caught version problems.
 
 ## Tests
 - Run `python -m pytest Fossagrim/unit_tests` (110 tests, all passing).
@@ -20,6 +27,10 @@ organised, see `README.md` and `docs/core_design.md`; this file only records thi
   - The rearrange test writes to `... Heureka results - rearranged by tests.xlsx` (constant
     `REAL_REARRANGED_RESULTS` in `Fossagrim/unit_tests/conftest.py`). It is kept for visual inspection,
     overwritten on every run, and ignored by git. If it is open in Excel the test fails and asks you to close it.
+  - `... QC averages.xlsx` is committed output of `qc_averages.py` on the test data, for inspection in Excel. No
+    test uses it. Regenerate it (and copy it over) when the averaging code or the test data changes.
+- When running `qc_averages.py` on the test data, pass `--output-folder` (e.g. a temporary folder). Its default
+  output folder is the Forvaltningsplan's folder, which would put logs and csv files into `test_data/`.
 
 ## Package layout
 - `Fossagrim/core` (renamed from `Fossagrim/io`) holds the core functionality: `common`, `stands`, `forvaltning`,
@@ -41,8 +52,19 @@ organised, see `README.md` and `docs/core_design.md`; this file only records thi
     `data_only=True` copy, which keeps the values.
 - With the *Forvaltning* sheet, `Prod.areal` holds the harvest adjusted active area, and the original area is
   `Prod.areal (total)`. Excel's own *Active* area column does not include the harvest share.
+- Agreed design decisions (Dec 2026): the harvest share is that of the stand's *dominant* species; the tree
+  species are always combined by active-area fraction, whatever the weighting; the geometric mean only applies
+  to the columns in `fossagrim_keys_geometric_mean`. Ask before changing these.
+- How changes to the averaging have been verified, and should be again:
+  - Default output unchanged: write the Heureka csv for the real file with the old code (`git show HEAD:...` into
+    a temporary module) and the new code, and compare the files byte for byte.
+  - `qc_averages.py` on the test data: no WARNING file, and "all the same" for the independent recalculation.
+  - The QC workbook's formulas can be evaluated outside Excel with the `formulas` package (installed in a
+    throwaway venv only, not a project dependency); on FHF23-0007 they match Python to about 1e-15.
 
 ## Editing and git
 - On Windows, `core.autocrlf=true` gives CRLF files in the work tree. Don't rewrite files with `sed -i`, which
-  strips the CRs and makes every line show as changed; use editor tools instead.
-- Work on `master`. Commit only when asked, and push only when asked.
+  strips the CRs and makes every line show as changed; use editor tools instead. `.gitattributes` keeps the
+  repository itself LF, and marks `*.xlsx` as binary.
+- Work on `master`. Commit only when asked, and push only when asked. The usual rhythm is one step at a time:
+  implement, run the full test suite, report, then commit and push when asked, with one commit per step.
