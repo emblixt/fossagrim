@@ -1,6 +1,5 @@
 # Fossagrim core design
 
-The scripts in the 
 Scripts that prepare input to, and handle results from, the forest growth simulator
 [Heureka](https://www.heurekaslu.se) for Fossagrim's project forests.
 
@@ -124,7 +123,9 @@ python -m pytest
 
 The tests are in `Fossagrim/unit_tests`. Most of them use small synthetic files that are created on the fly
 (see `conftest.py`). Tests in `test_real_data.py` use the real FHF23-0007 Forvaltningsplan and Heureka results in `Fossagrim/test_data/`, which are
-tracked in git. These tests are skipped if the files are missing.
+tracked in git. These tests are skipped if the files are missing. The tests never modify these files: the rearranged
+results are written to `Fossagrim/test_data/FHF23-0007 v01_1 Heureka results - rearranged by tests.xlsx`, which is
+kept after the test run for visual inspection (overwritten on every run, and ignored by git).
 
 `Fossagrim/legacy/manual_checks.py` contains older manual checks that use files on the Fossagrim OneDrive. They are
 not part of the automatic test suite.

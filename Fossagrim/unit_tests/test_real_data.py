@@ -208,17 +208,24 @@ COPIED_VARIABLES = ['Treatment', 'Year']  # copied, not area weighted, in the co
 
 @pytest.fixture(scope='module')
 def real_rearranged_results(tmp_path_factory):
-    """Runs rearrange_heureka_results.py on a copy of the real Heureka results, and returns the copy"""
+    """
+    Runs rearrange_heureka_results.py on a copy of the real Heureka results, and returns the copy.
+    The copy is REAL_REARRANGED_RESULTS in test_data, which is kept after the tests for visual inspection.
+    """
     import shutil
     from Fossagrim.unit_tests.conftest import (REAL_FORVALTNINGSPLAN, REAL_HEUREKA_RESULTS, REAL_PROJECT_NAME,
-                                               run_script)
+                                               REAL_REARRANGED_RESULTS, run_script)
 
     for f in [REAL_FORVALTNINGSPLAN, REAL_HEUREKA_RESULTS]:
         if not os.path.isfile(f):
             pytest.skip('Real test data {} is not available'.format(os.path.basename(f)))
-    folder = str(tmp_path_factory.mktemp('FHF23-0007 rearrange'))
-    results_file = os.path.join(folder, os.path.basename(REAL_HEUREKA_RESULTS))
-    shutil.copy(REAL_HEUREKA_RESULTS, results_file)
+    folder = str(tmp_path_factory.mktemp('FHF23-0007 rearrange'))  # working folder of the script (log files etc.)
+    results_file = REAL_REARRANGED_RESULTS
+    try:
+        # Start from a fresh copy every run, as the script does not overwrite an existing 'Rearranged results' sheet
+        shutil.copy(REAL_HEUREKA_RESULTS, results_file)
+    except PermissionError:
+        pytest.fail('Can not overwrite {}, close it in Excel and run the tests again'.format(results_file))
     rearranged = run_script('rearrange_heureka_results.py', REAL_PROJECT_NAME, folder, REAL_FORVALTNINGSPLAN,
                             results_file, cwd=folder)
     assert rearranged.returncode == 0, rearranged.stderr

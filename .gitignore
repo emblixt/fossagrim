@@ -10,3 +10,6 @@ dist/
 Fossagrim/log.txt
 Fossagrim/utils/stand_ids
 
+
+# Written by the unit tests for visual inspection (see unit_tests/conftest.py)
+Fossagrim/test_data/* - rearranged by tests.xlsx

@@ -11,7 +11,8 @@ Real data
 ---------
 real_forvaltningsplan:    the real FHF23-0007 Forvaltningsplan in Fossagrim/test_data
 real_heureka_results:     the real Heureka results of the same project (project name 'FHF23-0007 v01_1')
-Tests using them are skipped when the files are not present.
+Tests using them are skipped when the files are not present. The real files are never modified by the tests;
+the rearranged results are written to REAL_REARRANGED_RESULTS in test_data, so they can be inspected in Excel.
 """
 import os
 import shutil
@@ -28,6 +29,9 @@ TEST_DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__f
 REAL_FORVALTNINGSPLAN = os.path.join(TEST_DATA_DIR, 'FHF23-0007 Forvaltningsplan_v01_1.xlsx')
 REAL_HEUREKA_RESULTS = os.path.join(TEST_DATA_DIR, 'FHF23-0007 v01_1 Heureka results.xlsx')
 REAL_PROJECT_NAME = 'FHF23-0007 v01_1'
+# Written by the tests (a copy of REAL_HEUREKA_RESULTS with the 'Rearranged results' sheet added), and kept after
+# the test run for visual inspection. It is overwritten on every run, and is not tracked by git.
+REAL_REARRANGED_RESULTS = os.path.join(TEST_DATA_DIR, 'FHF23-0007 v01_1 Heureka results - rearranged by tests.xlsx')
 UNIT_TEST_DIR = os.path.dirname(os.path.abspath(__file__))
 PACKAGE_DIR = os.path.dirname(UNIT_TEST_DIR)
 
