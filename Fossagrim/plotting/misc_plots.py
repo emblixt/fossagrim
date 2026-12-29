@@ -5,13 +5,22 @@ Plotting functions:
     qc_stand_data()               box plots of the columns of a Forvaltningsplan, to spot outliers and NaNs
     plot_collected_stand_data()   interactive (bokeh) plot of the output of heureka_results.collect_all_stand_data()
 """
+import inspect
 import os
 
+import matplotlib.axes
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
 from Fossagrim.utils.definitions import HEUREKA_CSV_ENCODING
+
+# Keyword for horizontal box plots: matplotlib >= 3.10 uses orientation='horizontal' and deprecates vert=False,
+# but matplotlib 3.9 (the newest available for Python 3.9) only knows vert=False
+if 'orientation' in inspect.signature(matplotlib.axes.Axes.boxplot).parameters:
+    HORIZONTAL_BOXPLOT = {'orientation': 'horizontal'}
+else:
+    HORIZONTAL_BOXPLOT = {'vert': False}
 
 
 def plot_raw_data(data_dict, data_tag, my_title, qc_plot_dir):
@@ -253,7 +262,7 @@ def qc_stand_data(stand_data_table, stand_id, qc_plot_dir):
                 # print(stand_data_table[_key])
                 continue
         else:
-            boxplot = axs[ii].boxplot(stand_data_table[_key].values, vert=False, flierprops=flierprops)
+            boxplot = axs[ii].boxplot(stand_data_table[_key].values, flierprops=flierprops, **HORIZONTAL_BOXPLOT)
             if len(boxplot['fliers'][0].get_xdata()) < 1:
                 axs[ii].text(0.1, 0.9, _key, ha='left', va='top', transform=axs[ii].transAxes, **text_style)
             else:
