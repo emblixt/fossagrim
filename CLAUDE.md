@@ -15,7 +15,8 @@ organised, see `README.md` and `docs/core_design.md`; this file only records thi
 - Run `python -m pytest Fossagrim/unit_tests` (74 tests, all passing).
 - `test_real_data.py` uses the real FHF23-0007 files in `Fossagrim/test_data/`. **Never modify those files.**
   - `... Heureka results.xlsx` holds only the six raw Heureka sheets, with no `Rearranged results` sheet.
-    `... Heureka results - orig backup.xlsx` is the pristine reference.
+    The original backup was removed, but can be restored from git history with
+    `git restore --source=fecd3cd -- "Fossagrim/test_data/FHF23-0007 v01_1 Heureka results - orig backup.xlsx"`.
   - The rearrange test writes to `... Heureka results - rearranged by tests.xlsx` (constant
     `REAL_REARRANGED_RESULTS` in `Fossagrim/unit_tests/conftest.py`). It is kept for visual inspection,
     overwritten on every run, and ignored by git. If it is open in Excel the test fails and asks you to close it.
