@@ -30,6 +30,88 @@ SPECIES_NAMES = {
     'Birch': ['Bjørk', 'B', 'Birch'],
 }
 HEUREKA_SITE_INDEX_SPECIES = {'Gran': 'G', 'Furu': 'T', 'Bjørk': 'B'}  # Norwegian name -> Heureka species code
+# Column of the Forvaltning sheet with the harvest share (0 - 1) of each species. The active area of a stand is
+# scaled with the harvest share of its dominant species (SPECIES_KEY). Adding a species to SPECIES_NAMES requires
+# an entry here, and its Norwegian name in HEUREKA_SITE_INDEX_SPECIES (checked by validate_key_definitions())
+SPECIES_HARVEST_COLUMN = {'Spruce': 'Gran hogst%', 'Pine': 'Furu hogst%', 'Birch': 'Lauv hogst%'}
+
+# ---------------------------------------------------------------------------------------------------------------
+# Options for calculating the average stands (see core/stands.py: average_over_stands())
+# ---------------------------------------------------------------------------------------------------------------
+# Which sheet of the Forvaltningsplan the stands are read from:
+#   'data':        the 'data' sheet. Active area = Prod.areal, the harvest share is ignored (the original method)
+#   'forvaltning': the 'Forvaltning' sheet. Active area = Prod.areal x harvest share of the dominant species
+STAND_SOURCES = ['data', 'forvaltning']
+# What the averages are weighted by:
+#   'area':   active area
+#   'volume': active volume ('Active volume' in the Forvaltning sheet, which includes the harvest share;
+#             'Total' in the data sheet)
+#   'trees':  number of active trees, 'Antall trær pr mål' x active area
+WEIGHTINGS = ['area', 'volume', 'trees']
+# 'arithmetic': sum(w * x) / sum(w)
+# 'geometric':  exp(sum(w * ln(x)) / sum(w)), only for the columns in fossagrim_keys_geometric_mean
+MEANS = ['arithmetic', 'geometric']
+# The original method, used by default everywhere
+DEFAULT_STAND_SOURCE, DEFAULT_WEIGHTING, DEFAULT_MEAN = 'data', 'area', 'arithmetic'
+
+# ---------------------------------------------------------------------------------------------------------------
+# Layout of the 'Forvaltning' sheet of the Forvaltningsplan, used when the stands are read from it
+# (core/forvaltning.py). The headers of the stand list are in row FORVALTNINGSPLAN_QC_HEADER_ROW + 1 (Excel row 7),
+# but the headers of the per stand parameters (Fossagrim ID, Trees pr mål, ...) are in the row below (Excel row 8),
+# which also holds Excel's totals of the stand list. The stands start in the row after that.
+# ---------------------------------------------------------------------------------------------------------------
+# Name in the returned table (the same names as in the data sheet): accepted header names in the Forvaltning sheet.
+# Headers are compared after stripping white space, ignoring case. When a header occurs more than once (e.g. 'Total',
+# 'Gran'), the left most is used.
+FORVALTNING_STAND_COLUMNS = {
+    'Gnr': ['Gnr'],
+    'Bnr': ['Bnr'],
+    'Teig': ['Teig'],
+    'Bestand': ['Bestand'],
+    'Miljøfig': ['Miljøfig'],
+    'Bonitering\ntreslag': ['Bonitering\ntreslag', 'Bonitering treslag'],
+    'Markslag': ['Markslag'],
+    'H.kl': ['H.kl'],
+    'Tetthet': ['Tetthet'],
+    'År': ['År'],
+    'Prod.areal': ['Prod.areal'],
+    'Gran': ['Gran'],
+    'Furu': ['Furu'],
+    'Lauv': ['Lauv'],
+    'Total': ['Total', 'Total volum'],
+    'Bonitet': ['Bonitet'],
+    'Gran hogst%': ['Gran hogst%'],
+    'Furu hogst%': ['Furu hogst%'],
+    'Lauv hogst%': ['Lauv hogst%'],
+    'Total hogst': ['Total hogst'],
+    'Areal status': ['Proj area', 'Proj areal'],
+    'Volum status': ['Proj vol'],
+    'Fossagrim ID': ['Fossagrim ID'],
+    'Antall trær pr mål': ['Trees pr mål', 'Antall trær pr mål'],
+    'Gjennomsnitts diameter': ['Avg diameter [cm]', 'Gjennomsnitts diameter'],
+    'Middelhøyde': ['Mean height [m]', 'Middelhøyde'],
+    'Grunnflatesum': ['grunnflatesum [m2/ha]', 'Grunnflatesum'],
+    'Svensk bonitet': ['Svensk bonitet'],
+    'Plantetetthet': ['Plantetetthet pr daa', 'Plantetetthet'],
+    'Rotasjonsperiode': ['Rotasjonsperiode'],
+    'Tynnings år': ['Tynnings år'],
+}
+# Project wide values at the top of the Forvaltning sheet: a label, with the value in the first non-empty cell to
+# its right. Name in the returned table: label
+FORVALTNING_PROJECT_VALUES = {
+    'InventoryYear': 'Inventory yr',
+    'Altitude': 'Altitude [m]',
+    'Latitude': 'Latitude [deg]',
+    'Peat': 'Peat',
+    'SoilMoistureCode': 'SoilMoisturecode',
+    'VegetationType': 'Volume weighted veg type',
+}
+FORVALTNING_VOLUME_WEIGHTED_BONITET = 'Volume weighted bonitet'  # Excel's value, only used by qc_averages.py
+# Columns that are calculated when reading the Forvaltning sheet (see core/forvaltning.py)
+ACTIVE_AREA_KEY = 'Prod.areal'  # replaced by the harvest adjusted active area
+TOTAL_AREA_KEY = 'Prod.areal (total)'  # the original productive area of the stand
+ACTIVE_VOLUME_KEY = 'Active volume'  # Total hogst x Proj area x Proj vol, same as Excel's 'Active' volume column
+HARVEST_FRACTION_KEY = 'Harvest fraction'  # harvest share of the dominant species
 
 # ---------------------------------------------------------------------------------------------------------------
 # Heureka simulations and result files
@@ -337,6 +419,20 @@ fossagrim_keys_to_most_of = [
     'Peat'
 ]
 
+# Columns that use the geometric mean when mean='geometric' (must be in fossagrim_keys_to_average_over).
+# All other averaged columns keep the arithmetic mean. The values must be > 0
+fossagrim_keys_geometric_mean = [
+    'Vol\n/\ndaa',
+    'Antall trær pr mål',
+    'Gjennomsnitts diameter',
+    'Middelhøyde',
+    'Grunnflatesum',
+]
+
+# Calculated columns of the Forvaltning sheet (core/forvaltning.py), and how they are treated when averaging
+derived_keys_to_sum_over = ['Prod.areal (total)', 'Active volume']
+derived_keys_to_average_over = ['Harvest fraction']
+
 
 def translate_keys_from_fossagrim_to_heureka():
     translation = {}
@@ -391,3 +487,23 @@ def validate_key_definitions():
         for key in key_list:
             if key not in fossagrim_standdata_keys:
                 raise ValueError('Key "{}" is not among default Fossagrim keys'.format(key))
+
+    for key in fossagrim_keys_geometric_mean:
+        if key not in fossagrim_keys_to_average_over:
+            raise ValueError('Geometric mean key "{}" is not in fossagrim_keys_to_average_over'.format(key))
+
+    # Every tree species needs a harvest column and a Heureka site index species code
+    for species, names in SPECIES_NAMES.items():
+        if species not in SPECIES_HARVEST_COLUMN:
+            raise ValueError('Species "{}" has no harvest column in SPECIES_HARVEST_COLUMN'.format(species))
+        if SPECIES_HARVEST_COLUMN[species] not in FORVALTNING_STAND_COLUMNS:
+            raise ValueError('Harvest column "{}" of {} is not in FORVALTNING_STAND_COLUMNS'.format(
+                SPECIES_HARVEST_COLUMN[species], species))
+        if not any(name in HEUREKA_SITE_INDEX_SPECIES for name in names):
+            raise ValueError('None of the names {} of species "{}" is in HEUREKA_SITE_INDEX_SPECIES'.format(
+                names, species))
+
+    for options, default in [(STAND_SOURCES, DEFAULT_STAND_SOURCE), (WEIGHTINGS, DEFAULT_WEIGHTING),
+                             (MEANS, DEFAULT_MEAN)]:
+        if default not in options:
+            raise ValueError('Default "{}" is not one of {}'.format(default, options))
