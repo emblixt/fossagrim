@@ -367,3 +367,54 @@ def test_real_average_options_give_valid_stands(real_forvaltningsplan, source, w
     for key in ['År', 'Vol\n/\ndaa', 'Antall trær pr mål', 'Gjennomsnitts diameter', 'Middelhøyde']:
         values = [float(x) for x in avg[key]]
         assert all(np.isfinite(values)) and all(v > 0 for v in values), key
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# The command line options on the real data: --sheet forvaltning in both scripts
+# ---------------------------------------------------------------------------------------------------------------
+
+def test_real_create_heureka_input_with_forvaltning_sheet(real_forvaltningsplan, tmp_path):
+    from Fossagrim.core.common import read_csv_file
+    from Fossagrim.core.stands import get_active_forests_from_stand
+    from Fossagrim.unit_tests.conftest import run_script
+
+    folder = str(tmp_path)
+    created = run_script('create_heureka_input_files.py', 'FHF23-0007 v01', folder, real_forvaltningsplan,
+                         '--sheet', 'forvaltning', '--weighting', 'volume', '--mean', 'geometric', cwd=folder)
+    assert created.returncode == 0, created.stderr
+    data, _ = read_csv_file(os.path.join(folder, 'FHF23-0007 v01 Averaged stand data.csv'))
+
+    _, areas, _ = get_active_forests_from_stand(real_forvaltningsplan, stand_id_key=ID, source='forvaltning')
+    assert data['StandId'] == ['FHF23-0007 v01 ' + species for species in areas]
+    # ProdArea (ha) is the harvest adjusted active area (daa) / 10. The csv file stores two decimals
+    assert data['ProdArea'] == pytest.approx([sum(a) / 10. for a in areas.values()], abs=CSV_TOLERANCE)
+    assert all(note.startswith('Volume weighted geometric average (Forvaltning sheet) for ') for note in data['Note'])
+
+
+def test_real_rearrange_with_forvaltning_sheet_uses_harvest_adjusted_fractions(real_forvaltningsplan, tmp_path):
+    import shutil
+    from Fossagrim.core.stands import get_active_forests_from_stand
+    from Fossagrim.unit_tests.conftest import REAL_HEUREKA_RESULTS, REAL_PROJECT_NAME, run_script
+
+    if not os.path.isfile(REAL_HEUREKA_RESULTS):
+        pytest.skip('Real test data is not available')
+    folder = str(tmp_path)
+    results_file = os.path.join(folder, os.path.basename(REAL_HEUREKA_RESULTS))
+    shutil.copy(REAL_HEUREKA_RESULTS, results_file)
+    rearranged = run_script('rearrange_heureka_results.py', REAL_PROJECT_NAME, folder, real_forvaltningsplan,
+                            results_file, '--sheet', 'forvaltning', cwd=folder)
+    assert rearranged.returncode == 0, rearranged.stderr
+
+    _, _, fractions = get_active_forests_from_stand(real_forvaltningsplan, stand_id_key=ID, source='forvaltning')
+    _, _, data_fractions = get_active_forests_from_stand(real_forvaltningsplan, stand_id_key=ID, sheet_name='data')
+    assert fractions != pytest.approx(data_fractions)  # the harvest share changes the fractions
+
+    raw_workbook = openpyxl.load_workbook(REAL_HEUREKA_RESULTS)
+    variable = 'Total Carbon Stock (dead wood, soil, trees, stumps and roots)'
+    raw = {species: independent_raw_sheet(raw_workbook, '{} {} BAU'.format(REAL_PROJECT_NAME, species))[variable]
+           for species in COMBINED_FOREST_TYPES}
+    title = '{} Combined Stands {} BAU'.format(REAL_PROJECT_NAME, '-and-'.join(COMBINED_FOREST_TYPES))
+    combined = rearranged_table(openpyxl.load_workbook(results_file), title)[variable]
+    expected = [sum(fractions[species] * float(raw[species][period]) for species in COMBINED_FOREST_TYPES)
+                for period in range(len(combined))]
+    assert [float(x) for x in combined] == pytest.approx(expected, rel=1e-9)

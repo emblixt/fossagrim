@@ -83,3 +83,36 @@ def test_command_line_scripts_end_to_end(forvaltningsplan_file, tmp_path):
                             cwd=folder)
     assert rearranged.returncode == 0, rearranged.stderr
     assert 'Rearranged results' in openpyxl.load_workbook(result_file).sheetnames
+
+
+def test_command_line_averaging_options(forvaltningsplan_file, tmp_path):
+    folder = str(tmp_path)
+    created = run_script('create_heureka_input_files.py', 'P1', folder, forvaltningsplan_file, '7',
+                         '--weighting', 'trees', '--mean', 'geometric', cwd=folder)
+    assert created.returncode == 0, created.stderr
+    assert 'Number of trees weighted geometric average' in created.stdout
+    data, _ = read_csv_file(os.path.join(folder, 'P1 Averaged stand data.csv'))
+    assert data['Note'][0] == 'Number of trees weighted geometric average for Spruce of stands 1-1, 2-1'
+    assert data['UniqueID'] == [7, 7]  # the optional unique_id still works together with the options
+
+
+def test_command_line_defaults_are_the_original_method(forvaltningsplan_file, tmp_path):
+    default_folder, explicit_folder = str(tmp_path / 'default'), str(tmp_path / 'explicit')
+    os.makedirs(default_folder)
+    os.makedirs(explicit_folder)
+    assert run_script('create_heureka_input_files.py', 'P1', default_folder, forvaltningsplan_file,
+                      cwd=default_folder).returncode == 0
+    assert run_script('create_heureka_input_files.py', 'P1', explicit_folder, forvaltningsplan_file,
+                      '--sheet', 'data', '--weighting', 'area', '--mean', 'arithmetic',
+                      cwd=explicit_folder).returncode == 0
+    with open(os.path.join(default_folder, 'P1 Averaged stand data.csv'), 'rb') as f1, \
+            open(os.path.join(explicit_folder, 'P1 Averaged stand data.csv'), 'rb') as f2:
+        assert f1.read() == f2.read()
+
+
+@pytest.mark.parametrize('option', [['--weighting', 'height'], ['--mean', 'harmonic'], ['--sheet', 'StandBasket']])
+def test_command_line_rejects_unknown_options(forvaltningsplan_file, tmp_path, option):
+    created = run_script('create_heureka_input_files.py', 'P1', str(tmp_path), forvaltningsplan_file, *option,
+                         cwd=str(tmp_path))
+    assert created.returncode != 0
+    assert 'invalid choice' in created.stderr

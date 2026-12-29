@@ -12,17 +12,21 @@ import os
 
 import Fossagrim.plotting.misc_plots as fpp
 import Fossagrim.core.fossagrim_io as fio
-from Fossagrim.utils.definitions import FORVALTNINGSPLAN_DATA_SHEET, FORVALTNINGSPLAN_HEADER_ROW
+from Fossagrim.utils.definitions import (
+    FORVALTNINGSPLAN_DATA_SHEET, FORVALTNINGSPLAN_HEADER_ROW, DEFAULT_STAND_SOURCE, DEFAULT_WEIGHTING, DEFAULT_MEAN)
 from Fossagrim.utils.project_setup import (
     averaged_stand_csv_file, build_result_sheets, build_combine_sheets, create_empty_results_file)
 
 
 def arrange_import(_stand_file, _csv_stand_file, _csv_treatment_file, _average_over, _stand_id_key, _project_tag,
                    _hrapp, _srapp,
-                   _verbose=False, **_kwargs):
+                   _verbose=False, _source=DEFAULT_STAND_SOURCE, _weighting=DEFAULT_WEIGHTING, _mean=DEFAULT_MEAN,
+                   **_kwargs):
     """
     QC the Forvaltningsplan and create the stand register csv file that is imported into Heureka.
     The arguments are the outputs of project_settings(). _csv_treatment_file and _kwargs are not used.
+    _source, _weighting and _mean decide how the average stands are calculated, see
+    core/stands.py: average_over_stands(). _source must be the same as used with project_settings().
     """
     from Fossagrim.qc_input_pdfs import pdf_consistency
 
@@ -46,7 +50,10 @@ def arrange_import(_stand_file, _csv_stand_file, _csv_treatment_file, _average_o
         stand_id_key=_stand_id_key,
         average_name='{} '.format(_project_tag),
         sheet_name=FORVALTNINGSPLAN_DATA_SHEET,
-        verbose=_verbose
+        verbose=_verbose,
+        source=_source,
+        weighting=_weighting,
+        mean=_mean
     )
 
     # # The treatment is now added to the csv stand file instead, among the UserDefinedVariables,
@@ -75,7 +82,8 @@ def arrange_results(_result_file, _sheet_names, _combine_sheets, _monetization_f
         fio.modify_monetization_file(_monetization_file, **_kwargs)
 
 
-def project_settings(_project_name, _project_settings_file, _fix_import: bool = True, _verbose: bool = False):
+def project_settings(_project_name, _project_settings_file, _fix_import: bool = True, _verbose: bool = False,
+                     _source: str = DEFAULT_STAND_SOURCE):
     """
     Reads the project settings Excel file, and extracts information from it to be used in the Heureka simulation
     and sets up files necessary for storing results and monetization calculations for the given project
@@ -98,6 +106,10 @@ def project_settings(_project_name, _project_settings_file, _fix_import: bool = 
         avoiding the possibility of overwriting the results file.
     :param _verbose:
         Bool
+    :param _source:
+        str
+        Sheet of the Forvaltningsplan the stands are read from, 'data' (default) or 'forvaltning'. It decides the
+        active area of each wood species, and so the fractions used to combine the Heureka results
     :return:
         tuple of
         (project folder, stand file, average_over, stand id key, result file, result sheets, combine sheets,
@@ -152,7 +164,7 @@ def project_settings(_project_name, _project_settings_file, _fix_import: bool = 
     _csv_treatment_file = os.path.join(_project_folder, '{} Averaged treatment.csv'.format(_project_name))
 
     _average_over, _active_prod_areas, _active_prod_areas_fract = fio.get_active_forests_from_stand(
-        _stand_file, stand_id_key=_stand_id_key, sheet_name=FORVALTNINGSPLAN_DATA_SHEET)
+        _stand_file, stand_id_key=_stand_id_key, sheet_name=FORVALTNINGSPLAN_DATA_SHEET, source=_source)
 
     # The combine fractions are the fractions of the active productive area of each wood species
     forest_types = list(_active_prod_areas_fract.keys())
@@ -201,14 +213,20 @@ if __name__ == '__main__':
 
     verbose = True
 
+    # How the average stands are calculated, see utils/definitions.py: STAND_SOURCES, WEIGHTINGS and MEANS.
+    # 'data', 'area', 'arithmetic' is the original method. Keep 'source' the same for both steps
+    source = DEFAULT_STAND_SOURCE  # 'data' or 'forvaltning'
+    weighting = DEFAULT_WEIGHTING  # 'area', 'volume' or 'trees'
+    mean = DEFAULT_MEAN  # 'arithmetic' or 'geometric'
+
     project_folder, stand_file, average_over, stand_id_key, result_file, result_sheets, combine_sheets, \
         monetization_file, csv_stand_file, csv_treatment_file, hrapp, srapp, kwargs = \
-        project_settings(project_name, project_settings_file, fix_import, verbose)
+        project_settings(project_name, project_settings_file, fix_import, verbose, _source=source)
 
     if fix_import:
         arrange_import(stand_file, csv_stand_file, csv_treatment_file, average_over, stand_id_key, project_name,
                        hrapp, srapp,
-                       _verbose=verbose, **kwargs)
+                       _verbose=verbose, _source=source, _weighting=weighting, _mean=mean, **kwargs)
     elif not fix_import:
         arrange_results(result_file, result_sheets, combine_sheets, monetization_file, _verbose=verbose,  **kwargs)
 
