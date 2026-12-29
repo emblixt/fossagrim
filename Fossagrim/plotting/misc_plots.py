@@ -241,7 +241,9 @@ def qc_stand_data(stand_data_table, stand_id, qc_plot_dir):
         # else:
         #     axs = axs4
         #     ii = i - 39
-        if stand_data_table[_key].values.dtype == 'object':
+        # Non-numeric columns (text, or a mixture of text and numbers) can not be box plotted. Text columns are
+        # 'object' dtype in pandas 2 but 'str' dtype in pandas 3, so test for numeric instead of for 'object'
+        if not pd.api.types.is_numeric_dtype(stand_data_table[_key]):
             if len(stand_data_table[_key][stand_data_table[_key].isna()]) > 0:
                 axs[ii].plot([0, 1], lw=0)
                 axs[ii].text(0.1, 0.9, _key, ha='left', va='top', transform=axs[ii].transAxes, **text_style_flag)

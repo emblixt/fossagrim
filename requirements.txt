@@ -1,9 +1,9 @@
 # Install with: pip install -r requirements.txt
 # Keep in sync with install_requires / extras_require in setup.py
 numpy>=1.16.0
-# pandas 3 is not supported yet: it stores text columns as the new 'str' dtype instead of 'object', which breaks
-# the column type checks (e.g. in plotting/misc_plots.py: qc_stand_data()). pandas 3 also requires Python >= 3.11.
-# pandas 2.3.3 is the last 2.x release, and the version the tests were last run with.
+# pandas 2.3.3 (the last 2.x release) is the version used with the project's Python 3.9; pandas 3 needs Python >= 3.11.
+# The unit tests also pass with pandas 3.1.2 (its 'str' dtype for text columns is handled), but pandas 3 has not
+# been used on real projects yet, so it is kept out for now.
 pandas>=2.0,<3
 matplotlib>=3.0.2
 openpyxl>=3.1
