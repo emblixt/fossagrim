@@ -78,16 +78,23 @@ FORVALTNING_STAND_COLUMNS = {
     'Gran': ['Gran'],
     'Furu': ['Furu'],
     'Lauv': ['Lauv'],
-    'Total': ['Total', 'Total volum'],
+    'Total': ['Total', 'Total volum', 'Prod.vol'],
     'Bonitet': ['Bonitet'],
     'Gran hogst%': ['Gran hogst%'],
     'Furu hogst%': ['Furu hogst%'],
     'Lauv hogst%': ['Lauv hogst%'],
-    'Total hogst': ['Total hogst'],
+    # The harvested volume of each species: its volume x its hogst%. 'Act.vol.<species>' (2026 template) also
+    # includes (Hogstår > 0)
+    'Gran hogst': ['Gran hogst', 'Act.vol.gran'],
+    'Furu hogst': ['Furu hogst', 'Act.vol.furu'],
+    'Lauv hogst': ['Lauv hogst', 'Act.vol.lauv'],
+    # 'Active.vol' (2026 template): Σ species volume x hogst% x (Hogstår > 0), the same as 'Total hogst'
+    'Total hogst': ['Total hogst', 'Active.vol'],
     'Areal status': ['Proj area', 'Proj areal'],
-    'Volum status': ['Proj vol'],
-    'Fossagrim ID': ['Fossagrim ID'],
-    'Antall trær pr mål': ['Trees pr mål', 'Antall trær pr mål'],
+    # 'i' (2026 template): 1 if Hogstår > 0 and Proj areal = 1, the same role as 'Proj vol'
+    'Volum status': ['Proj vol', 'i'],
+    'Fossagrim ID': ['Fossagrim ID', 'GBTBestand'],
+    'Antall trær pr mål': ['Trees pr mål', 'Trees pr daa', 'Antall trær pr mål'],
     'Gjennomsnitts diameter': ['Avg diameter [cm]', 'Gjennomsnitts diameter'],
     'Middelhøyde': ['Mean height [m]', 'Middelhøyde'],
     'Grunnflatesum': ['grunnflatesum [m2/ha]', 'Grunnflatesum'],
@@ -107,11 +114,30 @@ FORVALTNING_PROJECT_VALUES = {
     'VegetationType': 'Volume weighted veg type',
 }
 FORVALTNING_VOLUME_WEIGHTED_BONITET = 'Volume weighted bonitet'  # Excel's value, only used by qc_averages.py
+# Headers of Excel's own totals in the Forvaltning sheet (row 8), only used by qc_averages.py. The first name is that
+# of the older templates (e.g. FHF23-0007), the others those of the 2026 template (e.g. FHF-0094). The active volume
+# column is the first match to the right of the active area column, and the area per species lies between them.
+FORVALTNING_EXCEL_ACTIVE_AREA = ['Active', 'Active.areal']  # Proj area x Proj vol x Prod.areal (no harvest share)
+FORVALTNING_EXCEL_ACTIVE_VOLUME = ['Active', 'Act.vol']  # Total hogst x Proj area x Proj vol
+FORVALTNING_EXCEL_SPECIES_AREA = {  # Norwegian name (HEUREKA_SITE_INDEX_SPECIES) -> headers
+    'Gran': ['Gran', 'Act.area.gran', 'Act.areal.gran'],
+    'Furu': ['Furu', 'Act.area.furu', 'Act.areal.furu'],
+    'Bjørk': ['Bjørk', 'Act.area.lauv', 'Act.areal.lauv'],
+}
 # Columns that are calculated when reading the Forvaltning sheet (see core/forvaltning.py)
 ACTIVE_AREA_KEY = 'Prod.areal'  # replaced by the harvest adjusted active area
 TOTAL_AREA_KEY = 'Prod.areal (total)'  # the original productive area of the stand
 ACTIVE_VOLUME_KEY = 'Active volume'  # Total hogst x Proj area x Proj vol, same as Excel's 'Active' volume column
 HARVEST_FRACTION_KEY = 'Harvest fraction'  # harvest share of the dominant species
+# True when the dominant species is not harvested, but other species are. The harvest share of the stand's volume
+# (Total hogst / Total) is then used as harvest share of the area, so that the active volume is not lost
+HARVEST_FALLBACK_KEY = 'Harvest share from volume'
+# With the Forvaltning sheet, the volume columns hold the harvested (active) volumes: 'Gran', 'Furu' and 'Lauv' are
+# '<species> hogst' x Proj area x Proj vol, 'Total' is the active volume, and 'Vol/daa' is active volume / active
+# area. So the volume exported to Heureka (V x ProdArea) is the active volume. The standing volumes are kept here:
+HARVESTED_VOLUME_COLUMNS = {'Gran': 'Gran hogst', 'Furu': 'Furu hogst', 'Lauv': 'Lauv hogst'}
+STANDING_VOLUME_KEYS = {'Gran': 'Gran (standing)', 'Furu': 'Furu (standing)', 'Lauv': 'Lauv (standing)',
+                        'Total': 'Total (standing)'}
 
 # ---------------------------------------------------------------------------------------------------------------
 # Heureka simulations and result files

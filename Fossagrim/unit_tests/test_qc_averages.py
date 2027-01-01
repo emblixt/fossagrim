@@ -7,7 +7,7 @@ import os
 import openpyxl
 import pytest
 
-from Fossagrim.unit_tests.conftest import REAL_FORVALTNINGSPLAN, run_script
+from Fossagrim.unit_tests.conftest import REAL_FORVALTNINGSPLAN, REAL_FORVALTNINGSPLAN_2026, run_script
 
 PROJECT = 'FHF23-0007 v01_1'
 
@@ -81,3 +81,25 @@ def test_inconsistencies_are_reported(tmp_path):
         warnings = f.read()
     assert 'Antall trær pr mål differs between the data and Forvaltning sheets for stands 1-1' in warnings
     assert 'Active area (daa): Python 3203.6200 differs from Excel 3204.6200' in warnings
+
+
+def test_2026_template_flags_stands_where_only_other_species_are_harvested(tmp_path):
+    """
+    FHF-0094 (2026 template): stand 620-3-1-14 is dominated by Pine, but only its Spruce is harvested. It is the only
+    warning, and the volume exported to Heureka is still the active volume
+    """
+    if not os.path.isfile(REAL_FORVALTNINGSPLAN_2026):
+        pytest.skip('Real test data is not available')
+    folder = str(tmp_path)
+    qc = run_script('qc_averages.py', REAL_FORVALTNINGSPLAN_2026, 'P2', '--output-folder', folder, cwd=folder)
+    assert qc.returncode == 0, qc.stderr
+    with open(os.path.join(folder, 'WARNING qc_averages P2.txt'), encoding='utf-8') as f:
+        warnings = [line for line in f.read().splitlines() if line.strip()]
+    assert len(warnings) == 1
+    assert 'the dominant species is not harvested, but other species are' in warnings[0]
+    assert '620-3-1-14 (Furu, Furu hogst% = 0, harvest share of the volume 0.114)' in warnings[0]
+    with open(os.path.join(folder, 'qc_averages_log P2.txt'), encoding='utf-8') as f:
+        text = f.read()
+    assert 'DIFFERS' not in text
+    assert 'Exported volume, all species (m3 ub) against the active volume: Python 8639.5000, Excel 8639.5000 OK' \
+        in text

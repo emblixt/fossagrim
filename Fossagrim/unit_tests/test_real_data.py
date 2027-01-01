@@ -370,6 +370,88 @@ def test_real_average_options_give_valid_stands(real_forvaltningsplan, source, w
 
 
 # ---------------------------------------------------------------------------------------------------------------
+# The 2026 template of the Forvaltning sheet (FHF-0094), with other column names than FHF23-0007
+# ---------------------------------------------------------------------------------------------------------------
+def test_real_2026_forvaltning_sheet_matches_excel_totals(real_forvaltningsplan_2026):
+    from Fossagrim.core.forvaltning import read_forvaltning_sheet, read_excel_totals, unadjusted_active_area
+
+    table = read_forvaltning_sheet(real_forvaltningsplan_2026)
+    excel = read_excel_totals(real_forvaltningsplan_2026)
+    assert excel['active_area'] == pytest.approx(469.3)
+    assert excel['active_volume'] == pytest.approx(8639.5)
+    assert excel['volume_weighted_bonitet'] == 'G14'
+    assert unadjusted_active_area(table).sum() == pytest.approx(excel['active_area'])
+    assert table['Active volume'].sum() == pytest.approx(excel['active_volume'])
+    assert excel['active_area_per_species'] == pytest.approx({'Gran': 312.01, 'Furu': 60.06, 'Bjørk': 97.23})
+    for norwegian, area in excel['active_area_per_species'].items():
+        rows = table['Bonitering\ntreslag'] == norwegian
+        assert unadjusted_active_area(table[rows]).sum() == pytest.approx(area)
+    # The stand ids ('GBTBestand') are the same as the data sheet's 'Fossagrim ID', e.g. '617-1-1-1'
+    assert table[ID].iloc[0] == '617-1-1-1'
+    assert (table['Volum status'] == 1).sum() == 22
+
+
+def test_real_2026_forvaltning_source_applies_the_harvest_share(real_forvaltningsplan_2026):
+    from Fossagrim.core.stands import get_active_forests_from_stand
+
+    _, areas, fractions = get_active_forests_from_stand(real_forvaltningsplan_2026, stand_id_key=ID,
+                                                        source='forvaltning')
+    assert sum(fractions.values()) == pytest.approx(1.)
+    assert sum(sum(a) for a in areas.values()) == pytest.approx(367.3432, abs=1e-4)  # 469.3 daa without it
+
+
+def test_real_2026_harvest_share_from_volume_when_the_dominant_species_is_not_harvested(real_forvaltningsplan_2026):
+    """620-3-1-14 is dominated by Pine (Furu hogst% empty), but 52 of its 457 m3 (the Spruce) are harvested"""
+    from Fossagrim.core.forvaltning import read_forvaltning_sheet
+
+    table = read_forvaltning_sheet(real_forvaltningsplan_2026).set_index(ID)
+    stand = table.loc['620-3-1-14']
+    assert bool(stand['Harvest share from volume'])
+    assert stand['Harvest fraction'] == pytest.approx(52. / 457.)
+    assert stand['Prod.areal'] == pytest.approx(19.24 * 52. / 457.)
+    assert stand['Vol\n/\ndaa'] == pytest.approx(457. / 19.24)  # the standing volume per daa
+    assert table['Harvest share from volume'].sum() == 1
+
+
+@pytest.mark.parametrize('fixture', ['real_forvaltningsplan', 'real_forvaltningsplan_2026'])
+def test_real_exported_volume_is_the_active_volume(fixture, request):
+    """With the Forvaltning sheet, V x ProdArea (and the species proportions) in the Heureka csv file are those of
+    the harvested volume of the active stands"""
+    from Fossagrim.core.stands import (
+        active_forests_from_table, average_over_stands, read_stands, arrange_export_of_one_stand)
+    from Fossagrim.utils.definitions import m3fub_to_m3sk
+
+    stand_file = request.getfixturevalue(fixture)
+    table = read_stands(stand_file, 'forvaltning')
+    active, _, _ = active_forests_from_table(table, ID)
+    avg = average_over_stands(active, table, ID, '')
+    indexed = table.set_index(ID)
+    for i, species in enumerate(active):
+        rows = indexed.loc[list(active[species])]
+        kwargs = arrange_export_of_one_stand(i, avg)
+        # ProdArea in ha, V in m3sk/ha
+        assert kwargs['ProdArea'] * kwargs['V'] == pytest.approx(rows['Active volume'].sum() * m3fub_to_m3sk)
+        harvested = {key: rows[key].sum() for key in ['Gran', 'Furu', 'Lauv']}
+        assert kwargs['PropSpruce'] == pytest.approx(harvested['Gran'] / rows['Active volume'].sum())
+        assert kwargs['PropPine'] == pytest.approx(harvested['Furu'] / rows['Active volume'].sum())
+        assert kwargs['PropBirch'] == pytest.approx(harvested['Lauv'] / rows['Active volume'].sum())
+
+
+@pytest.mark.parametrize('weighting', ['area', 'volume', 'trees'])
+@pytest.mark.parametrize('mean', ['arithmetic', 'geometric'])
+def test_real_2026_average_options_give_valid_stands(real_forvaltningsplan_2026, weighting, mean):
+    from Fossagrim.core.stands import active_forests_from_table, average_over_stands, read_stands
+
+    table = read_stands(real_forvaltningsplan_2026, 'forvaltning')
+    active, _, _ = active_forests_from_table(table, ID)
+    assert set(active) == {'Spruce', 'Pine', 'Birch'}
+    avg = average_over_stands(active, table, ID, '', weighting=weighting, mean=mean)
+    for key in ['År', 'Vol\n/\ndaa', 'Antall trær pr mål', 'Gjennomsnitts diameter', 'Middelhøyde']:
+        values = [float(x) for x in avg[key]]
+        assert all(np.isfinite(values)) and all(v > 0 for v in values), key
+
+
+# ---------------------------------------------------------------------------------------------------------------
 # The command line options on the real data: --sheet forvaltning in both scripts
 # ---------------------------------------------------------------------------------------------------------------
 

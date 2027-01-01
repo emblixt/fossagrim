@@ -44,9 +44,18 @@ layout as the *data* sheet, so the averaging and export code is the same for bot
   *Lauv hogst%*, chosen by *Bonitering treslag*) × *Proj area* × *Proj vol*. It replaces `Prod.areal`, so it is
   also the `ProdArea` exported to Heureka, and the area used to combine the tree species in
   `rearrange_heureka_results.py`. The original area is kept as `Prod.areal (total)`
+* if the dominant species is not harvested (its hogst% is 0 or empty), but other species are, the harvest share of
+  the stand's volume (*Total hogst* / *Total*) is used instead, so that its volume is not lost. `qc_averages.py`
+  warns for these stands
 * active volume = *Total hogst* × *Proj area* × *Proj vol* (the same as Excel's *Active* volume column)
-* *Vol/daa* = *Total* / *Prod.areal*, as the *Forvaltning* sheet has no such column (the *data* sheet rounds it to
-  one decimal). *Tilvekst/daa* is not in the *Forvaltning* sheet, and is left empty (it is not exported to Heureka)
+* the volumes are the harvested ones: *Gran*, *Furu* and *Lauv* are *Gran/Furu/Lauv hogst* (each species' volume ×
+  its own hogst%) × *Proj area* × *Proj vol*, and *Total* is the active volume. So `PropSpruce`, `PropPine` and
+  `PropBirch` are the proportions of the harvested volume. The standing volumes are kept as *Gran (standing)*, ...,
+  *Total (standing)*
+* *Vol/daa* = active volume / active area, as the *Forvaltning* sheet has no such column. The volume exported to
+  Heureka, V × ProdArea, is then the active volume (exactly, with area weighting and the arithmetic mean), while V
+  stays the density of the harvested part of the stands. *Tilvekst/daa* is not in the *Forvaltning* sheet, and is
+  left empty (it is not exported to Heureka)
 * Inventory year, altitude, latitude, peat, soil moisture code and (volume weighted) vegetation type are project wide
   values at the top of the sheet, and are copied into every stand, as in the *data* sheet
 
@@ -55,6 +64,13 @@ the headers of the stand list are in Excel row 7, but the headers of the per sta
 *Trees pr mål*, ...) are in row 8, next to Excel's totals. Columns are found by their header text (with aliases for
 older templates, e.g. *Proj areal*), and the left most is used when a header occurs more than once (*Total*,
 *Gran*, *Active*). Only the values Excel calculated when the file was last saved can be read.
+
+The 2026 template (e.g. FHF-0094 in `test_data`) moved and renamed columns. The aliases map its columns to the same
+meaning: *Prod.vol* = *Total*, *Active.vol* = *Total hogst* (species volume × hogst% × (Hogstår > 0)), *i* =
+*Proj vol* (Hogstår > 0 and Proj areal = 1), *Act.vol.gran/furu/lauv* = *Gran/Furu/Lauv hogst*, *GBTBestand* =
+*Fossagrim ID*, and *Trees pr daa* = *Trees pr mål*.
+Excel's totals are *Active.areal*, *Act.area.gran/furu/lauv* and *Act.vol* instead of *Active*, *Gran/Furu/Bjørk*
+and *Active* (`FORVALTNING_EXCEL_*` in `utils/definitions.py`).
 
 On FHF23-0007, 102 of the 162 active stands are only partly harvested, and the harvest share reduces the active
 area from 3203.6 to 2936.2 daa (−8.4 %; Pine −10.9 %, Spruce −3.4 %).
@@ -94,7 +110,8 @@ calculated ones. It only reads the Forvaltningsplan.
 2. **The Forvaltningsplan against itself**: the *Forvaltning* sheet against the totals Excel calculated (active area,
    in total and per species, active volume, in total and per bonitet, and the volume weighted bonitet), and
    against the *data* sheet (the same active stands, with the same parameters). Also active stands in MIS figures,
-   harvest shares outside 0 − 1, and how much area the harvest share removes
+   harvest shares outside 0 − 1, how much area the harvest share removes, stands where only other species than the
+   dominant one are harvested, and that the volume exported to Heureka is the active volume
 3. **Independent recalculation**: every average of every version is recalculated with plain numpy, without the
    averaging code of the library
 4. **Excel**: a QC workbook where every average is an Excel formula (`SUMPRODUCT` over the stands) next to the

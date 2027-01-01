@@ -19,7 +19,11 @@ organised, see `README.md` and `docs/core_design.md`; this file only records thi
   the latest pandas 3 + matplotlib has caught version problems.
 
 ## Tests
-- Run `python -m pytest Fossagrim/unit_tests` (110 tests, all passing).
+- Run `python -m pytest Fossagrim/unit_tests` (122 tests, all passing).
+- `FHF-0094 Forvaltningsplan_t10_v10.xlsx` is a real Forvaltningsplan in the 2026 template, with other column names
+  in the Forvaltning sheet (see `docs/core_design.md`). It is also never to be modified. When a new template breaks
+  `core/forvaltning.py`, add header aliases in `utils/definitions.py` after checking the Excel formulas behind
+  the new columns (read with `openpyxl` without `data_only`), rather than changing the reading code.
 - `test_real_data.py` uses the real FHF23-0007 files in `Fossagrim/test_data/`. **Never modify those files.**
   - `... Heureka results.xlsx` holds only the six raw Heureka sheets, with no `Rearranged results` sheet.
     The original backup was removed, but can be restored from git history with
@@ -52,6 +56,12 @@ organised, see `README.md` and `docs/core_design.md`; this file only records thi
     `data_only=True` copy, which keeps the values.
 - With the *Forvaltning* sheet, `Prod.areal` holds the harvest adjusted active area, and the original area is
   `Prod.areal (total)`. Excel's own *Active* area column does not include the harvest share.
+- With the *Forvaltning* sheet, the volume columns (`Gran`, `Furu`, `Lauv`, `Total`) hold the harvested volumes and
+  `Vol/daa` = active volume / active area, so V × ProdArea in the Heureka csv is the active volume (Excel's AC /
+  *Active* column). V is a density, so the harvest share shows up in ProdArea, not in V: lowering both would count
+  it twice (decided Jan 2027). The standing volumes are `<species> (standing)`.
+- If the dominant species' hogst% is 0 but other species are harvested, the area uses Total hogst / Total instead
+  (flag `Harvest share from volume`, warned by `qc_averages.py`; e.g. FHF-0094 stand 620-3-1-14).
 - Agreed design decisions (Dec 2026): the harvest share is that of the stand's *dominant* species; the tree
   species are always combined by active-area fraction, whatever the weighting; the geometric mean only applies
   to the columns in `fossagrim_keys_geometric_mean`. Ask before changing these.

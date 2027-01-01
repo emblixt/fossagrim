@@ -29,6 +29,10 @@ TEST_DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__f
 REAL_FORVALTNINGSPLAN = os.path.join(TEST_DATA_DIR, 'FHF23-0007 Forvaltningsplan_v01_1.xlsx')
 REAL_HEUREKA_RESULTS = os.path.join(TEST_DATA_DIR, 'FHF23-0007 v01_1 Heureka results.xlsx')
 REAL_PROJECT_NAME = 'FHF23-0007 v01_1'
+# A Forvaltningsplan made with the 2026 template, where the Forvaltning sheet has other columns and column names
+# (e.g. 'Prod.vol', 'Active.vol', 'i' and 'GBTBestand' instead of 'Total', 'Total hogst', 'Proj vol' and
+# 'Fossagrim ID'). There are no Heureka results for it.
+REAL_FORVALTNINGSPLAN_2026 = os.path.join(TEST_DATA_DIR, 'FHF-0094 Forvaltningsplan_t10_v10.xlsx')
 # Written by the tests (a copy of REAL_HEUREKA_RESULTS with the 'Rearranged results' sheet added), and kept after
 # the test run for visual inspection. It is overwritten on every run, and is not tracked by git.
 REAL_REARRANGED_RESULTS = os.path.join(TEST_DATA_DIR, 'FHF23-0007 v01_1 Heureka results - rearranged by tests.xlsx')
@@ -146,6 +150,13 @@ def real_forvaltningsplan():
     if not os.path.isfile(REAL_FORVALTNINGSPLAN):
         pytest.skip('Real test data {} is not available'.format(os.path.basename(REAL_FORVALTNINGSPLAN)))
     return REAL_FORVALTNINGSPLAN
+
+
+@pytest.fixture
+def real_forvaltningsplan_2026():
+    if not os.path.isfile(REAL_FORVALTNINGSPLAN_2026):
+        pytest.skip('Real test data {} is not available'.format(os.path.basename(REAL_FORVALTNINGSPLAN_2026)))
+    return REAL_FORVALTNINGSPLAN_2026
 
 
 @pytest.fixture

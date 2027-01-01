@@ -10,8 +10,16 @@ unchanged, with these differences:
                             x Proj area x Proj vol
     'Prod.areal (total)'    the original productive area
     'Active volume'         Total hogst x Proj area x Proj vol (the same as Excel's 'Active' volume column)
-    'Harvest fraction'      harvest share of the dominant species
-    'Vol/daa'               not in the Forvaltning sheet, calculated as Total / Prod.areal (total)
+    'Harvest fraction'      harvest share of the dominant species. If it is 0, but other species are harvested,
+                            the harvest share of the stand's volume (Total hogst / Total) is used instead
+    'Harvest share from volume'   True for the stands where that fallback was used
+    'Gran', 'Furu', 'Lauv'  the harvested volume of each species ('<species> hogst', i.e. its volume x its own
+                            hogst%) x Proj area x Proj vol, so PropSpruce/PropPine/PropBirch are those of the
+                            harvested volume
+    'Total'                 the active volume
+    '<species> (standing)', 'Total (standing)'    the standing volumes (the volume columns of the data sheet)
+    'Vol/daa'               not in the Forvaltning sheet, calculated as active volume / active area, so the volume
+                            exported to Heureka (V x ProdArea) is the active volume
     'Tilvekst/daa'          not in the Forvaltning sheet, left empty (NaN). It is not exported to Heureka
     'Areal status', 'Volum status'   from 'Proj area' and 'Proj vol' (the data sheet copies these columns)
     InventoryYear, Altitude, Latitude, Peat, SoilMoistureCode, VegetationType
@@ -37,9 +45,10 @@ import pandas as pd
 from Fossagrim.core.common import my_float
 from Fossagrim.utils.definitions import (
     FORVALTNINGSPLAN_QC_SHEET, FORVALTNINGSPLAN_QC_HEADER_ROW, FORVALTNING_STAND_COLUMNS, FORVALTNING_PROJECT_VALUES,
-    FORVALTNING_VOLUME_WEIGHTED_BONITET, SPECIES_KEY, SPECIES_NAMES, SPECIES_HARVEST_COLUMN,
+    FORVALTNING_VOLUME_WEIGHTED_BONITET, FORVALTNING_EXCEL_ACTIVE_AREA, FORVALTNING_EXCEL_ACTIVE_VOLUME,
+    FORVALTNING_EXCEL_SPECIES_AREA, SPECIES_KEY, SPECIES_NAMES, SPECIES_HARVEST_COLUMN,
     HEUREKA_SITE_INDEX_SPECIES, ACTIVE_AREA_KEY, TOTAL_AREA_KEY, ACTIVE_VOLUME_KEY, HARVEST_FRACTION_KEY,
-    fossagrim_standdata_keys)
+    HARVEST_FALLBACK_KEY, HARVESTED_VOLUME_COLUMNS, STANDING_VOLUME_KEYS, fossagrim_standdata_keys)
 
 VOLUME_PER_DAA_KEY = 'Vol\n/\ndaa'
 GROWTH_PER_DAA_KEY = 'Tilvekst\n/\ndaa'
@@ -176,18 +185,40 @@ def read_forvaltning_sheet(stand_file, sheet_name=FORVALTNINGSPLAN_QC_SHEET, hea
         status = _zero_if_nan(number(record['Areal status'])) * _zero_if_nan(number(record['Volum status']))
         species = species_of(record[SPECIES_KEY])
         harvest = _zero_if_nan(number(record[SPECIES_HARVEST_COLUMN[species]])) if species is not None else 0.
+        active_volume = _zero_if_nan(number(record['Total hogst'])) * status
+        standing_total = number(record['Total'])
 
+        # When only other species than the dominant one are harvested, the harvest share of the stand's volume
+        # (Total hogst / Total, i.e. 'Total hogst%') is used instead, so that its active volume is not lost
+        fallback = harvest == 0. and active_volume > 0. and standing_total > 0.
+        if fallback:
+            harvest = _zero_if_nan(number(record['Total hogst'])) / standing_total
+        record[HARVEST_FALLBACK_KEY] = fallback
+
+        active_area = _zero_if_nan(total_area) * harvest * status
         record[TOTAL_AREA_KEY] = total_area
         record[HARVEST_FRACTION_KEY] = harvest
-        record[ACTIVE_AREA_KEY] = _zero_if_nan(total_area) * harvest * status
-        record[ACTIVE_VOLUME_KEY] = _zero_if_nan(number(record['Total hogst'])) * status
-        record[VOLUME_PER_DAA_KEY] = number(record['Total']) / total_area if total_area > 0 else math.nan
+        record[ACTIVE_AREA_KEY] = active_area
+        record[ACTIVE_VOLUME_KEY] = active_volume
+        # The volumes that are exported to Heureka are the harvested ones (see STANDING_VOLUME_KEYS)
+        for key, standing_key in STANDING_VOLUME_KEYS.items():
+            record[standing_key] = number(record[key])
+        for key, harvested in HARVESTED_VOLUME_COLUMNS.items():
+            record[key] = _zero_if_nan(number(record[harvested])) * status
+        record['Total'] = active_volume
+        # Volume per daa of the active area, so that active area x Vol/daa = active volume. Stands without active
+        # area (not active, or no harvest of the dominant species) keep the standing volume per daa
+        if active_area > 0:
+            record[VOLUME_PER_DAA_KEY] = active_volume / active_area
+        else:
+            record[VOLUME_PER_DAA_KEY] = standing_total / total_area if total_area > 0 else math.nan
         record[GROWTH_PER_DAA_KEY] = math.nan
         records.append(record)
 
     # Same column order as the data sheet, followed by the columns that only the Forvaltning sheet has
     extra = [key for key in FORVALTNING_STAND_COLUMNS if key not in fossagrim_standdata_keys] + \
-        [TOTAL_AREA_KEY, ACTIVE_VOLUME_KEY, HARVEST_FRACTION_KEY]
+        [TOTAL_AREA_KEY, ACTIVE_VOLUME_KEY, HARVEST_FRACTION_KEY, HARVEST_FALLBACK_KEY] + \
+        list(STANDING_VOLUME_KEYS.values())
     table = pd.DataFrame(records, columns=list(fossagrim_standdata_keys) + [k for k in extra
                                                                              if k not in fossagrim_standdata_keys])
     return table
@@ -210,12 +241,13 @@ def read_excel_totals(stand_file, sheet_name=FORVALTNINGSPLAN_QC_SHEET, header=F
     rows = _load_rows(stand_file, sheet_name)
     columns = header_columns(rows, header)
     totals = rows[header + 1]
-    area_column = find_column(columns, ['Active'])
-    volume_column = find_column(columns, ['Active'], after=area_column)
+    area_column = find_column(columns, FORVALTNING_EXCEL_ACTIVE_AREA)
+    volume_column = find_column(columns, FORVALTNING_EXCEL_ACTIVE_VOLUME, after=area_column)
 
     per_species = {}
     for name in HEUREKA_SITE_INDEX_SPECIES:
-        c = find_column(columns, [name], required=False, after=area_column, before=volume_column)
+        c = find_column(columns, FORVALTNING_EXCEL_SPECIES_AREA.get(name, [name]), required=False,
+                        after=area_column, before=volume_column)
         if c is not None:
             per_species[name] = totals[c]
 

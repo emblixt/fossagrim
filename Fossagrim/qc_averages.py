@@ -19,6 +19,11 @@ Checks:
          volume, active volume per bonitet (Bonitet sheet) and the volume weighted bonitet
        - the Forvaltning sheet against the data sheet: the same active stands, with the same parameters
        - active stands in MIS figures, harvest shares outside 0 - 1, and how much area the harvest share removes
+       - the harvested volumes of the species add up to the active volume of each stand
+       - warns for active stands where the dominant species is not harvested, but other species are (their area
+         uses the harvest share of the volume), and for active volume without active area
+       - the volume exported to Heureka (V x ProdArea) with the Forvaltning sheet is the active volume, per tree
+         species and in total                                                        check_exported_volume()
     3. Independent recalculation: every average of every version is recalculated with plain numpy, without the
        averaging code of the library, and compared with it                           check_independently()
     4. Excel: a QC workbook where every average is an Excel formula next to the Python value, with the
@@ -53,7 +58,8 @@ from Fossagrim.core.stands import (  # noqa: E402
 from Fossagrim.utils.definitions import (  # noqa: E402
     STAND_SOURCES, WEIGHTINGS, MEANS, DEFAULT_STAND_SOURCE, DEFAULT_WEIGHTING, DEFAULT_MEAN, DEFAULT_STAND_ID_KEY,
     FORVALTNINGSPLAN_DATA_SHEET, SPECIES_KEY, ACTIVE_AREA_KEY, ACTIVE_VOLUME_KEY, TOTAL_AREA_KEY,
-    HARVEST_FRACTION_KEY, fossagrim_keys_to_average_over, fossagrim_keys_geometric_mean)
+    HARVEST_FRACTION_KEY, HARVEST_FALLBACK_KEY, HARVESTED_VOLUME_COLUMNS, STANDING_VOLUME_KEYS, fossagrim_keys_to_average_over,
+    fossagrim_keys_geometric_mean)
 
 ID = DEFAULT_STAND_ID_KEY
 VERSIONS = list(itertools.product(STAND_SOURCES, WEIGHTINGS, MEANS))
@@ -66,11 +72,14 @@ RELATIVE_TOLERANCE = 1e-9  # Python library vs independent recalculation
 EXCEL_TOLERANCE = 1e-6  # Python vs the values Excel calculated (relative, or absolute for values < 1)
 # Per stand parameters that must be the same in the data and Forvaltning sheets: key: absolute tolerance
 SAME_IN_BOTH_SHEETS = {
-    'År': 1e-9, 'Total': 1e-9, 'Antall trær pr mål': 1e-9, 'Gjennomsnitts diameter': 1e-9, 'Middelhøyde': 1e-9,
+    'År': 1e-9, 'Antall trær pr mål': 1e-9, 'Gjennomsnitts diameter': 1e-9, 'Middelhøyde': 1e-9,
     'Grunnflatesum': 1e-9, 'Svensk bonitet': 1e-9, 'Plantetetthet': 1e-9, 'Rotasjonsperiode': 1e-9,
     'Tynnings år': 1e-9,
-    'Vol\n/\ndaa': 0.05 + 1e-9,  # rounded to one decimal in the data sheet, calculated in the Forvaltning sheet
 }
+VOLUME_PER_DAA_KEY = 'Vol\n/\ndaa'
+VOLUME_PER_DAA_TOLERANCE = 0.05 + 1e-9  # rounded to one decimal in the data sheet, calculated from the Forvaltning
+# The version whose exported volume (V x ProdArea) must equal the active volume exactly
+VOLUME_CHECK_VERSION = ('forvaltning', 'area', 'arithmetic')
 
 
 def version_name(version):
@@ -228,8 +237,13 @@ def check_forvaltningsplan(stand_file, tables, active, log_text, warn_text):
     forvaltning_rows = {str(i): r for r, i in enumerate(forvaltning[ID])}
     pairs = [(data_rows[i], forvaltning_rows[i]) for i in forvaltning_ids if i in data_rows]
     # (column in the data sheet, column in the Forvaltning sheet, name, tolerance)
+    # The Forvaltning table holds the harvested volumes, so the standing ones are compared with the data sheet
+    standing_total = forvaltning[STANDING_VOLUME_KEYS['Total']].map(number)
+    standing_per_daa = standing_total / forvaltning[TOTAL_AREA_KEY].map(number)
     compared = [(data['Prod.areal'], forvaltning[TOTAL_AREA_KEY], 'Prod.areal', 1e-9)] + \
-        [(data[key], forvaltning[key], short_key(key), tolerance) for key, tolerance in SAME_IN_BOTH_SHEETS.items()]
+        [(data[key], forvaltning[key], short_key(key), tolerance) for key, tolerance in SAME_IN_BOTH_SHEETS.items()] + \
+        [(data['Total'], standing_total, 'Total (standing volume)', 1e-9),
+         (data[VOLUME_PER_DAA_KEY], standing_per_daa, 'Vol/daa (standing volume)', VOLUME_PER_DAA_TOLERANCE)]
     for data_column, forvaltning_column, name, tolerance in compared:
         differing = [forvaltning[ID].iloc[f] for d, f in pairs
                      if not abs(number(data_column.iloc[d]) - number(forvaltning_column.iloc[f])) <= tolerance]
@@ -254,7 +268,62 @@ def check_forvaltningsplan(stand_file, tables, active, log_text, warn_text):
     log_text += '  {} of {} active stands are only partly harvested. The harvest share reduces the active area ' \
                 'from {} to {} daa ({:.2f}%)\n'.format(partly, int(np.sum(is_active)), fmt(unadjusted.sum()),
                                                        fmt(adjusted), 100. * (adjusted / unadjusted.sum() - 1.))
+
+    # The harvested volumes of the species must add up to the active volume of each stand
+    species_sum = sum(forvaltning[key].map(number).fillna(0.) for key in HARVESTED_VOLUME_COLUMNS)
+    differing = [forvaltning[ID].iloc[r] for r in np.where(is_active)[0]
+                 if not close(species_sum.iloc[r], volume[r], RELATIVE_TOLERANCE)]
+    log_text += '  Harvested volume of the species ({}) = active volume: {}\n'.format(
+        ', '.join(HARVESTED_VOLUME_COLUMNS.values()),
+        'for all active stands' if len(differing) == 0 else 'NOT for stands {}'.format(
+            ', '.join(str(x) for x in differing)))
+    if differing:
+        warn_text += 'WARNING: the harvested volume of the species differs from the active volume for stands ' \
+                     '{}\n'.format(', '.join(str(x) for x in differing))
+    # Active stands where the dominant species is not harvested, but other species are: the harvest share of the
+    # area is then the harvest share of the stand's volume (Total hogst / Total), see core/forvaltning.py
+    fallback = [r for r in np.where(is_active)[0] if bool(forvaltning[HARVEST_FALLBACK_KEY].iloc[r])]
+    descriptions = ['{} ({}, {} hogst% = 0, harvest share of the volume {:.3f})'.format(
+        forvaltning[ID].iloc[r], forvaltning[SPECIES_KEY].iloc[r], forvaltning[SPECIES_KEY].iloc[r],
+        number(forvaltning[HARVEST_FRACTION_KEY].iloc[r])) for r in fallback]
+    log_text += '  Dominant species not harvested, but other species are: {}\n'.format(
+        ', '.join(descriptions) if descriptions else 'none')
+    if descriptions:
+        warn_text += 'WARNING: in these active stands, the dominant species is not harvested, but other species ' \
+                     'are. Their active area is calculated with the harvest share of the stand\'s volume ' \
+                     '(Total hogst / Total) instead of the hogst% of the dominant species. Check the hogst% in ' \
+                     'the Forvaltning sheet: {}\n'.format(', '.join(descriptions))
+    # Active stands without active area: their volume can not be exported to Heureka
+    no_area = [forvaltning[ID].iloc[r] for r in np.where(is_active)[0]
+               if volume[r] > 0 and not number(forvaltning[ACTIVE_AREA_KEY].iloc[r]) > 0]
+    if no_area:
+        log_text += '  Active volume, but no active area: {}\n'.format(', '.join(str(x) for x in no_area))
+        warn_text += 'WARNING: active stands with active volume, but no active area, their volume is not ' \
+                     'exported to Heureka: {}\n'.format(', '.join(str(x) for x in no_area))
     return log_text, warn_text, checks
+
+
+def check_exported_volume(tables, active, results, log_text, warn_text, checks):
+    """
+    2b. With the Forvaltning sheet (area weighted, arithmetic mean), the volume exported to Heureka, V x ProdArea
+    (Vol/daa x active area of the average stand), is the active volume of its stands
+    """
+    if VOLUME_CHECK_VERSION not in results:
+        return log_text, warn_text
+    table = tables['forvaltning'].set_index(ID)
+    log_text += ' The volume exported to Heureka (Vol/daa x active area, version {})\n'.format(
+        version_name(VOLUME_CHECK_VERSION))
+    total = 0.
+    for species, values in results[VOLUME_CHECK_VERSION].items():
+        exported = values[VOLUME_PER_DAA_KEY] * values[AREA_KEY]
+        total += exported
+        expected = table.loc[list(active['forvaltning'][species]), ACTIVE_VOLUME_KEY].map(number).sum()
+        log_text, warn_text = _check('Exported volume {} (m3 ub) against the active volume'.format(species),
+                                     exported, expected, log_text, warn_text, checks)
+    expected = table[ACTIVE_VOLUME_KEY].map(number).sum()
+    log_text, warn_text = _check('Exported volume, all species (m3 ub) against the active volume', total, expected,
+                                 log_text, warn_text, checks)
+    return log_text, warn_text
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -526,6 +595,7 @@ def qc_averages(stand_file, project_name, output_folder=None, write_csv=False):
     results, warn_text = calculate_versions(tables, active, warn_text)
     log_text = compare_versions(results, log_text)
     log_text, warn_text, checks = check_forvaltningsplan(stand_file, tables, active, log_text, warn_text)
+    log_text, warn_text = check_exported_volume(tables, active, results, log_text, warn_text, checks)
     log_text, warn_text = check_independently(tables, active, results, log_text, warn_text)
     write_qc_workbook(qc_file, tables, active, results, checks)
     log_text += '\n4. Excel: the averages are calculated with Excel formulas in {}\n' \
