@@ -23,7 +23,7 @@ from Fossagrim.utils.definitions import (
     m3fub_to_m3sk, translate_keys_from_fossagrim_to_heureka,
     FORVALTNINGSPLAN_HEADER_ROW, SPECIES_KEY, UNPRODUCTIVE_SPECIES, SPECIES_NAMES,
     HEUREKA_SITE_INDEX_SPECIES, STAND_SOURCES, WEIGHTINGS, MEANS, DEFAULT_STAND_SOURCE, DEFAULT_WEIGHTING,
-    DEFAULT_MEAN, ACTIVE_AREA_KEY, ACTIVE_VOLUME_KEY)
+    DEFAULT_MEAN, ACTIVE_AREA_KEY, ACTIVE_VOLUME_KEY, HEUREKA_MAX_NOTE_LENGTH)
 
 # Non-default Heureka keys that are always exported in addition to heureka_mandatory_standdata_keys
 EXTRA_EXPORT_KEYS = ['PlantDensity', 'UserDefinedVariable2_RotationPeriod', 'UserDefinedVariable3_ThinningYear']
@@ -108,6 +108,34 @@ def average_description(source=DEFAULT_STAND_SOURCE, weighting=DEFAULT_WEIGHTING
     if source != DEFAULT_STAND_SOURCE:
         text += ' ({} sheet)'.format(source.capitalize())
     return text
+
+
+def average_note(description, group, stand_ids, max_length=HEUREKA_MAX_NOTE_LENGTH):
+    """
+    The text in the Note column of an average stand, e.g. 'Area weighted average for Spruce of stands 1-1, 2-1'
+
+    Heureka fails to simulate the trees when the note is too long. The list of stands is then cut after a whole
+    stand id, and ends with the total number of stands, e.g. '... of stands 1-1, 2-1, ... (16 stands)'
+
+    :param description:
+        str
+        How the average was calculated, see average_description()
+    :param group:
+        str
+        Name of the group of stands, e.g. 'Spruce'
+    :param stand_ids:
+        list
+    :param max_length:
+        int
+    """
+    start = '{} for {} of stands '.format(description, group)
+    ids = [str(_x) for _x in stand_ids]
+    note = start + ', '.join(ids)
+    n = len(ids)
+    while len(note) > max_length and n > 0:
+        n -= 1
+        note = start + ', '.join(ids[:n] + ['... ({} stands)'.format(len(ids))])
+    return note[:max_length]
 
 
 def arrange_export_of_one_stand(row_index, table, extra_keywords_list=None, unique_id=None):
@@ -380,9 +408,7 @@ def export_fossagrim_stand_to_heureka(read_from_file, write_to_file, this_stand_
         table = average_over_stands(average_over, table, stand_id_key, average_name, verbose=verbose,
                                     weighting=weighting, mean=mean)
         description = average_description(source, weighting, mean)
-        notes = [
-            '{} for {} of stands {}'.format(description, _key, ', '.join([str(_x) for _x in average_over[_key]]))
-            for _key in groups]
+        notes = [average_note(description, _key, average_over[_key]) for _key in groups]
 
     extra_keywords_list = list(EXTRA_EXPORT_KEYS)
     if unique_id is not None:

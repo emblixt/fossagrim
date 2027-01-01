@@ -148,6 +148,9 @@ REARRANGED_RESULTS_SHEET = 'Rearranged results'
 # Encoding of the semicolon separated csv files that are imported into Heureka. Heureka is a Windows program,
 # and these files have always been written with the Windows default (cp1252) encoding.
 HEUREKA_CSV_ENCODING = 'cp1252'
+# Longest text in the Note column. Heureka imported a note of 231 characters, but failed on one of 251 with "String or
+# binary data would be truncated" when simulating the trees. The exact limit is not known.
+HEUREKA_MAX_NOTE_LENGTH = 231
 EXCEL_MAX_SHEET_NAME_LENGTH = 31
 
 standard_colors = {

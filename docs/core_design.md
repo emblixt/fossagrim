@@ -34,7 +34,8 @@ They are available as `--sheet`, `--weighting` and `--mean` in `create_heureka_i
 `rearrange_heureka_results.py`), as keyword arguments of `core/stands.py: average_over_stands()`,
 `export_fossagrim_stand_to_heureka()` and `get_active_forests_from_stand()`, and as variables in
 `utils/projects_new.py`. The *Note* column of the csv file says which version was used, e.g.
-*Volume weighted geometric average (Forvaltning sheet) for Spruce of stands ...*.
+*Volume weighted geometric average (Forvaltning sheet) for Spruce of stands ...*. Heureka fails on too long notes, so
+the list of stands is cut when the note exceeds 231 characters, and then ends with e.g. *... (16 stands)*.
 
 **Sheet.** `data` reads the *data* sheet, where the active area of a stand is its productive area (`Prod.areal`).
 `forvaltning` reads the *Forvaltning* sheet (`core/forvaltning.py: read_forvaltning_sheet()`) into the same table

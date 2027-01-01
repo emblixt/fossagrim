@@ -19,7 +19,7 @@ organised, see `README.md` and `docs/core_design.md`; this file only records thi
   the latest pandas 3 + matplotlib has caught version problems.
 
 ## Tests
-- Run `python -m pytest Fossagrim/unit_tests` (122 tests, all passing).
+- Run `python -m pytest Fossagrim/unit_tests` (125 tests, all passing).
 - `FHF-0094 Forvaltningsplan_t10_v10.xlsx` is a real Forvaltningsplan in the 2026 template, with other column names
   in the Forvaltning sheet (see `docs/core_design.md`). It is also never to be modified. When a new template breaks
   `core/forvaltning.py`, add header aliases in `utils/definitions.py` after checking the Excel formulas behind
@@ -71,6 +71,13 @@ organised, see `README.md` and `docs/core_design.md`; this file only records thi
   - `qc_averages.py` on the test data: no WARNING file, and "all the same" for the independent recalculation.
   - The QC workbook's formulas can be evaluated outside Excel with the `formulas` package (installed in a
     throwaway venv only, not a project dependency); on FHF23-0007 they match Python to about 1e-15.
+
+## Heureka import
+- The *Note* column is limited to `HEUREKA_MAX_NOTE_LENGTH` = 231 characters (`average_note()` in `core/stands.py`).
+  Heureka accepted 231, but failed on 251 with "String or binary data would be truncated" in
+  `TreeSimulatorForStandRegister.Simulate`. Keep 231: it leaves the accepted FHF-0094 default file unchanged.
+- This is the one exception to the byte-identical default output: the default notes of FHF23-0007 were 433 and 636
+  characters, and are now cut. Only the *Note* column differs from the original method.
 
 ## Editing and git
 - On Windows, `core.autocrlf=true` gives CRLF files in the work tree. Don't rewrite files with `sed -i`, which

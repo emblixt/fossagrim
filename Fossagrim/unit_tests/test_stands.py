@@ -5,7 +5,7 @@ import pytest
 from Fossagrim.core.common import read_excel, read_csv_file
 from Fossagrim.core.stands import (arrange_export_of_one_stand, average_over_stands, export_fossagrim_stand_to_heureka,
                                  get_active_forests_from_stand, matched_average_groups, average_description,
-                                 weighted_mean, EXTRA_EXPORT_KEYS)
+                                 average_note, weighted_mean, EXTRA_EXPORT_KEYS)
 from Fossagrim.unit_tests.conftest import DEFAULT_STANDS, stand_row, write_forvaltningsplan
 
 ID = 'Fossagrim ID'
@@ -205,6 +205,39 @@ def test_average_description():
     assert average_description('forvaltning', 'volume', 'geometric') == \
         'Volume weighted geometric average (Forvaltning sheet)'
     assert average_description('data', 'trees') == 'Number of trees weighted average'
+
+
+# The 16 active spruce stands of FHF-0094. Heureka accepted the 231 characters long note of the default method, but
+# not the 251 characters long note with '(Forvaltning sheet)'
+FHF_0094_SPRUCE = ['620-1-1-1', '620-1-1-3', '620-1-1-10', '620-3-1-11', '620-1-1-12', '620-3-1-13', '620-1-1-15',
+                   '620-3-1-19', '620-1-1-20', '620-1-1-23', '620-1-1-26', '620-3-1-27', '620-3-1-29', '620-3-1-34',
+                   '620-1-1-36', '620-3-1-37']
+
+
+def test_average_note_within_the_limit_is_not_changed():
+    note = average_note(average_description(), 'Spruce', FHF_0094_SPRUCE)
+    assert note == 'Area weighted average for Spruce of stands ' + ', '.join(FHF_0094_SPRUCE)
+    assert len(note) == 231
+
+
+def test_average_note_is_cut_after_a_whole_stand_id():
+    start = average_description('forvaltning') + ' for Spruce of stands '
+    note = average_note(average_description('forvaltning'), 'Spruce', FHF_0094_SPRUCE)
+    assert note == start + ', '.join(FHF_0094_SPRUCE[:12]) + ', ... (16 stands)'
+    assert len(note) <= 231
+    # One more stand id would not fit
+    assert len(start + ', '.join(FHF_0094_SPRUCE[:13]) + ', ... (16 stands)') > 231
+
+
+def test_export_limits_the_length_of_the_note(tmp_path):
+    ids = ['long-stand-id-{}'.format(i) for i in range(30)]
+    stands = [stand_row(i, _id, 'Gran', 1, prod_areal=10., gran=100., furu=0., lauv=0.) for i, _id in enumerate(ids)]
+    csv_file = str(tmp_path / 'Averaged stand data.csv')
+    export_fossagrim_stand_to_heureka(write_forvaltningsplan(str(tmp_path / 'f.xlsx'), stands), csv_file,
+                                      average_over={'Spruce': ids}, stand_id_key=ID, sheet_name='data')
+    note = read_csv_file(csv_file)[0]['Note'][0]
+    assert len(note) <= 231
+    assert note.endswith(', ... (30 stands)')
 
 
 def test_export_with_options_writes_the_method_in_the_note(forvaltningsplan_file, tmp_path):
