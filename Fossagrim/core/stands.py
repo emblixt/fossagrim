@@ -20,7 +20,7 @@ from Fossagrim.utils.definitions import (
     heureka_mandatory_standdata_keys, heureka_standdata_keys, heureka_standdata_desc,
     fossagrim_keys_to_average_over, fossagrim_keys_to_sum_over, fossagrim_keys_to_most_of,
     fossagrim_keys_geometric_mean, derived_keys_to_sum_over, derived_keys_to_average_over,
-    m3fub_to_m3sk, translate_keys_from_fossagrim_to_heureka,
+    FORVALTNINGSPLAN_VOLUME_UNIT, VOLUME_TO_M3SK, translate_keys_from_fossagrim_to_heureka,
     FORVALTNINGSPLAN_HEADER_ROW, SPECIES_KEY, UNPRODUCTIVE_SPECIES, SPECIES_NAMES,
     HEUREKA_SITE_INDEX_SPECIES, STAND_SOURCES, WEIGHTINGS, MEANS, DEFAULT_STAND_SOURCE, DEFAULT_WEIGHTING,
     DEFAULT_MEAN, ACTIVE_AREA_KEY, ACTIVE_VOLUME_KEY, TOTAL_AREA_KEY, HEUREKA_MAX_NOTE_LENGTH)
@@ -115,8 +115,8 @@ def area_and_volume_summary(table, average_over, stand_id_key):
         'Full area [daa]':       productive area of the stands, Excel's Act.area.gran/furu/lauv
         'Harvested area [daa]':  the harvest adjusted area
         'ProdArea [ha]':         the same area, as exported to Heureka
-        'Volume [m3fub]':        active volume, Excel's Act.vol
-        'Volume [m3sk]':         the same volume in Heureka's unit
+        'Excel volume [<unit>]': active volume, Excel's Act.vol, in FORVALTNINGSPLAN_VOLUME_UNIT
+        'Heureka volume [m3sk]': the same volume in Heureka's unit
     """
     rows = {}
     for group, stand_ids in average_over.items():
@@ -129,8 +129,8 @@ def area_and_volume_summary(table, average_over, stand_id_key):
         'Full area [daa]': sums['full'],
         'Harvested area [daa]': sums['harvested'],
         'ProdArea [ha]': sums['harvested'] * 0.1,
-        'Volume [m3fub]': sums['volume'],
-        'Volume [m3sk]': sums['volume'] * m3fub_to_m3sk})
+        'Excel volume [{}]'.format(FORVALTNINGSPLAN_VOLUME_UNIT): sums['volume'],
+        'Heureka volume [m3sk]': sums['volume'] * VOLUME_TO_M3SK[FORVALTNINGSPLAN_VOLUME_UNIT]})
 
 
 def average_description(source=DEFAULT_STAND_SOURCE, weighting=DEFAULT_WEIGHTING, mean=DEFAULT_MEAN):
@@ -180,7 +180,7 @@ def arrange_export_of_one_stand(row_index, table, extra_keywords_list=None, uniq
 
     Unit conversions:
         ProdArea:       daa -> ha
-        V:              m3fub/daa -> m3sk/ha
+        V:              FORVALTNINGSPLAN_VOLUME_UNIT/daa -> m3sk/ha
         N:              trees/daa -> trees/ha
         PlantDensity:   plants/daa -> plants/ha
         PropPine/PropSpruce/PropBirch: volume fraction of Furu/Gran/Lauv relative to Total
@@ -236,7 +236,7 @@ def arrange_export_of_one_stand(row_index, table, extra_keywords_list=None, uniq
                     value, ', '.join(HEUREKA_SITE_INDEX_SPECIES.keys())))
             keyword_arguments[key] = HEUREKA_SITE_INDEX_SPECIES[value]
         elif key == 'V':
-            keyword_arguments[key] = value * 10. * m3fub_to_m3sk  # m3fub/daa to m3sk/ha
+            keyword_arguments[key] = value * 10. * VOLUME_TO_M3SK[FORVALTNINGSPLAN_VOLUME_UNIT]  # to m3sk/ha
         elif key == 'N':
             keyword_arguments[key] = value * 10.  # trees/daa to trees/ha
         elif key == 'PlantDensity':

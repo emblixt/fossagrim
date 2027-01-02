@@ -19,7 +19,7 @@ organised, see `README.md` and `docs/core_design.md`; this file only records thi
   the latest pandas 3 + matplotlib has caught version problems.
 
 ## Tests
-- Run `python -m pytest Fossagrim/unit_tests` (126 tests, all passing).
+- Run `python -m pytest Fossagrim/unit_tests` (127 tests, all passing).
 - `FHF-0094 Forvaltningsplan_t10_v10.xlsx` is a real Forvaltningsplan in the 2026 template, with other column names
   in the Forvaltning sheet (see `docs/core_design.md`). It is also never to be modified. When a new template breaks
   `core/forvaltning.py`, add header aliases in `utils/definitions.py` after checking the Excel formulas behind
@@ -76,8 +76,12 @@ organised, see `README.md` and `docs/core_design.md`; this file only records thi
 - The *Note* column is limited to `HEUREKA_MAX_NOTE_LENGTH` = 231 characters (`average_note()` in `core/stands.py`).
   Heureka accepted 231, but failed on 251 with "String or binary data would be truncated" in
   `TreeSimulatorForStandRegister.Simulate`. Keep 231: it leaves the accepted FHF-0094 default file unchanged.
-- This is the one exception to the byte-identical default output: the default notes of FHF23-0007 were 433 and 636
-  characters, and are now cut. Only the *Note* column differs from the original method.
+- This is an exception to the byte-identical default output: the default notes of FHF23-0007 were 433 and 636
+  characters, and are now cut. Only the *Note* column is affected.
+- The other exception is V. The volumes of the Forvaltningsplan are **assumed** to be m3sk (decided Jan 2027, awaiting
+  verification), so V is no longer multiplied by 1.19, with either sheet. Heureka's wiki defines V as m3sk/ha, so never
+  export m3fub. If the Forvaltningsplan turns out to be m3fub, change `FORVALTNINGSPLAN_VOLUME_UNIT` in
+  `utils/definitions.py`, and the expected values in the tests.
 
 ## Editing and git
 - On Windows, `core.autocrlf=true` gives CRLF files in the work tree. Don't rewrite files with `sed -i`, which

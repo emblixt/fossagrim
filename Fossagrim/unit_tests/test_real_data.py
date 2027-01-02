@@ -144,7 +144,7 @@ def test_real_nature_and_climate_effect(real_heureka_results):
 # ---------------------------------------------------------------------------------------------------------------
 
 DAA_PER_HA = 10.  # 1 ha = 10 daa, so a value per daa is multiplied by 10 to get the value per ha
-M3FUB_TO_M3SK = 1.19  # Forvaltningsplan volumes are m3fub (under bark), Heureka volumes are m3sk (standing, over bark)
+VOLUME_FACTOR = 1.  # Forvaltningsplan volumes are assumed to be m3sk (standing, over bark), as Heureka's V
 CSV_TOLERANCE = 0.006  # the csv file stores floats with two decimals
 VOLUME_DESCRIPTION = 'Volym (m3sk/ha. produktiv areal)'  # description (line 1) of the volume column in the csv file
 FOREST_TYPES = {'Spruce': 'Gran', 'Pine': 'Furu', 'Birch': 'Bjørk'}  # name in output: name in Forvaltningsplan
@@ -185,11 +185,11 @@ def test_real_average_volume_is_area_weighted(real_averaged_stand_csv, forest_ty
                     (stands['Bonitering\ntreslag'] == FOREST_TYPES[forest_type])]
     assert len(active) > 0, 'No active {} stands in the Forvaltningsplan'.format(FOREST_TYPES[forest_type])
     area = active['Prod.areal']
-    weighted_volume_per_daa = (area * active['Vol\n/\ndaa']).sum() / area.sum()  # m3fub/daa
-    expected = weighted_volume_per_daa * DAA_PER_HA * M3FUB_TO_M3SK  # m3sk/ha
+    weighted_volume_per_daa = (area * active['Vol\n/\ndaa']).sum() / area.sum()  # m3sk/daa
+    expected = weighted_volume_per_daa * DAA_PER_HA * VOLUME_FACTOR  # m3sk/ha
 
     assert csv_volume == pytest.approx(expected, abs=CSV_TOLERANCE), (
-        '{}: {} active stands, area weighted volume {:.4f} m3fub/daa -> expected {:.3f} m3sk/ha, '
+        '{}: {} active stands, area weighted volume {:.4f} m3sk/daa -> expected {:.3f} m3sk/ha, '
         'but the csv file has {:.3f}'.format(forest_type, len(active), weighted_volume_per_daa, expected, csv_volume))
 
 
@@ -419,7 +419,6 @@ def test_real_exported_volume_is_the_active_volume(fixture, request):
     the harvested volume of the active stands"""
     from Fossagrim.core.stands import (
         active_forests_from_table, average_over_stands, read_stands, arrange_export_of_one_stand)
-    from Fossagrim.utils.definitions import m3fub_to_m3sk
 
     stand_file = request.getfixturevalue(fixture)
     table = read_stands(stand_file, 'forvaltning')
@@ -430,7 +429,7 @@ def test_real_exported_volume_is_the_active_volume(fixture, request):
         rows = indexed.loc[list(active[species])]
         kwargs = arrange_export_of_one_stand(i, avg)
         # ProdArea in ha, V in m3sk/ha
-        assert kwargs['ProdArea'] * kwargs['V'] == pytest.approx(rows['Active volume'].sum() * m3fub_to_m3sk)
+        assert kwargs['ProdArea'] * kwargs['V'] == pytest.approx(rows['Active volume'].sum() * VOLUME_FACTOR)
         harvested = {key: rows[key].sum() for key in ['Gran', 'Furu', 'Lauv']}
         assert kwargs['PropSpruce'] == pytest.approx(harvested['Gran'] / rows['Active volume'].sum())
         assert kwargs['PropPine'] == pytest.approx(harvested['Furu'] / rows['Active volume'].sum())
@@ -448,18 +447,18 @@ def test_real_2026_area_and_volume_summary(real_forvaltningsplan_2026, tmp_path)
     # Excel: Act.area.gran, Act.areal.furu, Act.area.lauv and Active.areal
     assert list(summary['Full area [daa]']) == pytest.approx([312.01, 60.06, 97.23, 469.30])
     assert list(summary['Harvested area [daa]']) == pytest.approx([254.714, 34.8452, 77.784, 367.3432], abs=1e-4)
-    assert list(summary['Volume [m3fub]']) == pytest.approx([6110.7, 729.0, 1799.8, 8639.5])  # Excel: Act.vol
-    assert summary['Volume [m3sk]']['Total'] == pytest.approx(10281.005)
+    assert list(summary['Excel volume [m3sk]']) == pytest.approx([6110.7, 729.0, 1799.8, 8639.5])  # Excel: Act.vol
+    assert summary['Heureka volume [m3sk]']['Total'] == pytest.approx(8639.5)
 
     folder = str(tmp_path)
     created = run_script('create_heureka_input_files.py', 'P', folder, real_forvaltningsplan_2026,
                          '--sheet', 'forvaltning', cwd=folder)
     assert created.returncode == 0, created.stderr
-    for text in ['312.01', '254.71', '25.47', '8639.50', '10281.0']:
+    for text in ['312.01', '254.71', '25.47', '8639.50', 'assumed to be in m3sk']:
         assert text in created.stdout
     data, _ = read_csv_file(os.path.join(folder, 'P Averaged stand data.csv'))
     assert data['ProdArea'] == pytest.approx(list(summary['ProdArea [ha]'])[:-1], abs=0.0051)
-    assert sum(a * v for a, v in zip(data['ProdArea'], data['V'])) == pytest.approx(10281.005, rel=1e-3)
+    assert sum(a * v for a, v in zip(data['ProdArea'], data['V'])) == pytest.approx(8639.5, rel=1e-3)
 
 
 @pytest.mark.parametrize('weighting', ['area', 'volume', 'trees'])

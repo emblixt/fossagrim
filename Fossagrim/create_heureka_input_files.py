@@ -41,7 +41,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import Fossagrim.core.fossagrim_io as fio  # noqa: E402
 from Fossagrim.utils.definitions import (  # noqa: E402
     DEFAULT_STAND_ID_KEY, FORVALTNINGSPLAN_DATA_SHEET, STAND_SOURCES, WEIGHTINGS, MEANS, DEFAULT_STAND_SOURCE,
-    DEFAULT_WEIGHTING, DEFAULT_MEAN, m3fub_to_m3sk)
+    DEFAULT_WEIGHTING, DEFAULT_MEAN, FORVALTNINGSPLAN_VOLUME_UNIT, VOLUME_TO_M3SK)
 from Fossagrim.utils.project_setup import (  # noqa: E402
     averaged_stand_csv_file, heureka_results_file, build_result_sheets, build_combine_sheets,
     create_empty_results_file)
@@ -60,12 +60,12 @@ def print_area_and_volume_summary(_stand_file, _average_over, _stand_id_key, _we
         fio.read_stands(_stand_file, 'forvaltning'), _average_over, _stand_id_key)
     print('\nAreas and volumes of the active stands, grouped by the dominant species of each stand:')
     print(summary.to_string(float_format='{:.2f}'.format))
-    print('Harvested area = full area x harvest share. m3sk (over bark) = {} x m3fub (under bark)'.format(
-        m3fub_to_m3sk))
+    print('Harvested area = full area x harvest share. Heureka volume = {} x Excel volume, as the Forvaltningsplan is '
+          'assumed to be in {}'.format(VOLUME_TO_M3SK[FORVALTNINGSPLAN_VOLUME_UNIT], FORVALTNINGSPLAN_VOLUME_UNIT))
     if _weighting == 'area' and _mean == 'arithmetic':
-        print('V x ProdArea in the csv file is the volume in m3sk, apart from rounding\n')
+        print('V x ProdArea in the csv file is the Heureka volume, apart from rounding\n')
     else:
-        print('V x ProdArea in the csv file differs from the volume in m3sk with this weighting and mean\n')
+        print('V x ProdArea in the csv file differs from the Heureka volume with this weighting and mean\n')
 
 
 def project_settings(_project_name, _project_folder, _stand_file, create_output=True, _unique_id=None,

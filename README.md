@@ -29,6 +29,15 @@ pip install -e .[plots]     # + bokeh, for plot_collected_stand_data()
 
 All scripts can be run from any folder.
 
+### -1. Input units
+In Allma, which produces the "StandBasket" ("Bestandsliste") input sheet of Forvaltningsplanen, the following units 
+are used (personal communication with Allma, 15.02.2023):
+- Grunnflatesum: m2/ha
+- Gjennomsnittsdiameteren er vektet med grunnflaten, såkalt grunnflateveid middeldiameter
+- Gjennomsnittshøyden er vektet med grunnflaten
+
+In the "Sumtallsrapport" all volums are gross volumes (m3) without reduction for the top nor the bark
+
 ### 0. Quality check the input (optional)
 
 ```bash
@@ -146,8 +155,9 @@ file (including `source`, `weighting` and `mean`, the options of step 1) and run
 
 The options, and how the *Forvaltning* sheet is read, are described in [docs/core_design.md](docs/core_design.md).
 
-`arrange_export_of_one_stand()` then converts the units to Heureka's (daa → ha, m3fub/daa → m3sk/ha,
-per daa → per ha).
+`arrange_export_of_one_stand()` then converts the units to Heureka's (daa → ha, m3/daa → m3sk/ha,
+per daa → per ha). The volumes of the Forvaltningsplan are assumed to be m3sk already
+(`FORVALTNINGSPLAN_VOLUME_UNIT` in `utils/definitions.py`).
 
 ## Tests
 

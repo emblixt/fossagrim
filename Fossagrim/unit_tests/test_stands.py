@@ -66,7 +66,7 @@ def test_arrange_export_of_one_stand_converts_units(stand_table):
     assert kwargs['SiteIndexSpecies'] == 'G'
     assert kwargs['InventoryYear'] == 2023
     assert kwargs['ProdArea'] == pytest.approx(4.0)  # daa -> ha
-    assert kwargs['V'] == pytest.approx(20. * 10 * 1.19)  # m3fub/daa -> m3sk/ha
+    assert kwargs['V'] == pytest.approx(20. * 10)  # m3sk/daa -> m3sk/ha
     assert kwargs['N'] == pytest.approx(800.)  # trees/daa -> trees/ha
     assert kwargs['PlantDensity'] == pytest.approx(2000.)
     assert kwargs['PropSpruce'] == pytest.approx(680. / 800.)
@@ -76,6 +76,12 @@ def test_arrange_export_of_one_stand_converts_units(stand_table):
     assert kwargs['UserDefinedVariable2_RotationPeriod'] == pytest.approx(70.)
     assert kwargs['UniqueID'] == 'v7'
     assert kwargs['PropOak'] == ''
+
+
+def test_volume_is_converted_when_the_forvaltningsplan_is_in_m3fub(stand_table, monkeypatch):
+    monkeypatch.setattr('Fossagrim.core.stands.FORVALTNINGSPLAN_VOLUME_UNIT', 'm3fub')
+    avg = average_over_stands({'Spruce': ['1-1', '2-1']}, stand_table, ID, 'Avg ')
+    assert arrange_export_of_one_stand(0, avg)['V'] == pytest.approx(20. * 10 * 1.19)
 
 
 def test_arrange_export_rejects_unknown_species(stand_table):

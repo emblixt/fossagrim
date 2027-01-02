@@ -12,6 +12,10 @@ Contents
 
 # Unit conversion: cubic meter solid volume under bark (m3fub) -> cubic meter standing volume over bark (m3sk)
 m3fub_to_m3sk = 1.19
+VOLUME_TO_M3SK = {'m3sk': 1., 'm3fub': m3fub_to_m3sk}  # factor from each volume unit to m3sk, which Heureka uses for V
+# Unit of the volumes in the Forvaltningsplan, one of VOLUME_TO_M3SK. ASSUMED to be gross volume (Jan 2027), until it is
+# verified. Before that they were taken to be 'm3fub'
+FORVALTNINGSPLAN_VOLUME_UNIT = 'm3sk'
 
 # ---------------------------------------------------------------------------------------------------------------
 # Layout of the Fossagrim "Forvaltningsplan" Excel file
