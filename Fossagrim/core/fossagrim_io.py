@@ -18,7 +18,7 @@ from Fossagrim.core.common import (  # noqa: F401
 from Fossagrim.core.stands import (  # noqa: F401
     arrange_export_of_one_stand, average_over_stands, matched_average_groups, export_fossagrim_stand_to_heureka,
     get_active_forests_from_stand, active_forests_from_table, read_stands, stand_weights, weighted_mean,
-    average_description, average_note)
+    average_description, average_note, area_and_volume_summary)
 from Fossagrim.core.forvaltning import read_forvaltning_sheet, read_excel_totals  # noqa: F401
 from Fossagrim.core.heureka_results import (  # noqa: F401
     read_raw_heureka_results, combine_raw_heureka_results, combine_tables, rearrange_raw_heureka_results,

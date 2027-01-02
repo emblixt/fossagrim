@@ -437,6 +437,31 @@ def test_real_exported_volume_is_the_active_volume(fixture, request):
         assert kwargs['PropBirch'] == pytest.approx(harvested['Lauv'] / rows['Active volume'].sum())
 
 
+def test_real_2026_area_and_volume_summary(real_forvaltningsplan_2026, tmp_path):
+    """The printed summary agrees with Excel's totals, and with the Heureka csv file"""
+    from Fossagrim.core.stands import area_and_volume_summary, read_stands
+    from Fossagrim.unit_tests.conftest import run_script
+
+    active, _, _ = get_active_forests_from_stand(real_forvaltningsplan_2026, stand_id_key=ID, source='forvaltning')
+    summary = area_and_volume_summary(read_stands(real_forvaltningsplan_2026, 'forvaltning'), active, ID)
+    assert list(summary.index) == ['Spruce', 'Pine', 'Birch', 'Total']
+    # Excel: Act.area.gran, Act.areal.furu, Act.area.lauv and Active.areal
+    assert list(summary['Full area [daa]']) == pytest.approx([312.01, 60.06, 97.23, 469.30])
+    assert list(summary['Harvested area [daa]']) == pytest.approx([254.714, 34.8452, 77.784, 367.3432], abs=1e-4)
+    assert list(summary['Volume [m3fub]']) == pytest.approx([6110.7, 729.0, 1799.8, 8639.5])  # Excel: Act.vol
+    assert summary['Volume [m3sk]']['Total'] == pytest.approx(10281.005)
+
+    folder = str(tmp_path)
+    created = run_script('create_heureka_input_files.py', 'P', folder, real_forvaltningsplan_2026,
+                         '--sheet', 'forvaltning', cwd=folder)
+    assert created.returncode == 0, created.stderr
+    for text in ['312.01', '254.71', '25.47', '8639.50', '10281.0']:
+        assert text in created.stdout
+    data, _ = read_csv_file(os.path.join(folder, 'P Averaged stand data.csv'))
+    assert data['ProdArea'] == pytest.approx(list(summary['ProdArea [ha]'])[:-1], abs=0.0051)
+    assert sum(a * v for a, v in zip(data['ProdArea'], data['V'])) == pytest.approx(10281.005, rel=1e-3)
+
+
 @pytest.mark.parametrize('weighting', ['area', 'volume', 'trees'])
 @pytest.mark.parametrize('mean', ['arithmetic', 'geometric'])
 def test_real_2026_average_options_give_valid_stands(real_forvaltningsplan_2026, weighting, mean):

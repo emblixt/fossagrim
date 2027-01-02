@@ -76,6 +76,17 @@ and *Active* (`FORVALTNING_EXCEL_*` in `utils/definitions.py`).
 On FHF23-0007, 102 of the 162 active stands are only partly harvested, and the harvest share reduces the active
 area from 3203.6 to 2936.2 daa (−8.4 %; Pine −10.9 %, Spruce −3.4 %).
 
+**Comparing with Excel.** `create_heureka_input_files.py --sheet forvaltning` prints the areas and volumes per species
+(`core/stands.py: area_and_volume_summary()`). They differ from Excel's totals in the *Forvaltning* sheet for three
+reasons, here with the numbers of FHF-0094:
+
+* *ProdArea* is in ha, and includes the harvest share, which Excel's *Act.area.gran/furu/lauv* do not. Spruce has
+  312.01 daa in Excel, and 254.71 daa = 25.47 ha in the csv file. In total, 469.30 daa becomes 367.34 daa
+* V is in m3sk (standing volume, over bark), and Excel's volumes are taken to be m3fub (under bark). The sum of
+  V × ProdArea is 8639.5 m3fub × 1.19 = 10281 m3sk, apart from rounding in the csv file
+* the csv file groups the volumes by the dominant species of the stand (Spruce 6110.7, Pine 729.0, Birch 1799.8
+  m3fub), and Excel's *Act.vol.gran/furu/lauv* by the species of the trees (5748.3, 813.6, 2077.6). The totals are equal
+
 **Weighting.** Each averaged column is weighted by
 
 * `area`: the active area

@@ -41,7 +41,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import Fossagrim.core.fossagrim_io as fio  # noqa: E402
 from Fossagrim.utils.definitions import (  # noqa: E402
     DEFAULT_STAND_ID_KEY, FORVALTNINGSPLAN_DATA_SHEET, STAND_SOURCES, WEIGHTINGS, MEANS, DEFAULT_STAND_SOURCE,
-    DEFAULT_WEIGHTING, DEFAULT_MEAN)
+    DEFAULT_WEIGHTING, DEFAULT_MEAN, m3fub_to_m3sk)
 from Fossagrim.utils.project_setup import (  # noqa: E402
     averaged_stand_csv_file, heureka_results_file, build_result_sheets, build_combine_sheets,
     create_empty_results_file)
@@ -52,6 +52,20 @@ def add_sheet_argument(parser):
     parser.add_argument('--sheet', choices=STAND_SOURCES, default=DEFAULT_STAND_SOURCE,
                         help='Sheet of the Forvaltningsplan the stands are read from (default: %(default)s). '
                              '"forvaltning" scales the active area with the harvest share of each stand')
+
+
+def print_area_and_volume_summary(_stand_file, _average_over, _stand_id_key, _weighting, _mean):
+    """Prints how the areas and volumes of the Forvaltning sheet relate to those in the Heureka csv file"""
+    summary = fio.area_and_volume_summary(
+        fio.read_stands(_stand_file, 'forvaltning'), _average_over, _stand_id_key)
+    print('\nAreas and volumes of the active stands, grouped by the dominant species of each stand:')
+    print(summary.to_string(float_format='{:.2f}'.format))
+    print('Harvested area = full area x harvest share. m3sk (over bark) = {} x m3fub (under bark)'.format(
+        m3fub_to_m3sk))
+    if _weighting == 'area' and _mean == 'arithmetic':
+        print('V x ProdArea in the csv file is the volume in m3sk, apart from rounding\n')
+    else:
+        print('V x ProdArea in the csv file differs from the volume in m3sk with this weighting and mean\n')
 
 
 def project_settings(_project_name, _project_folder, _stand_file, create_output=True, _unique_id=None,
@@ -130,6 +144,8 @@ def project_settings(_project_name, _project_folder, _stand_file, create_output=
             mean=_mean
         )
         print('Average stands: {}'.format(fio.average_description(_source, _weighting, _mean)))
+        if _source == 'forvaltning':
+            print_area_and_volume_summary(_stand_file, _average_over, _stand_id_key, _weighting, _mean)
 
     return _project_folder, _stand_file, _average_over, _stand_id_key, _result_file, _result_sheets, _combine_sheets, \
         _csv_stand_file

@@ -23,7 +23,7 @@ from Fossagrim.utils.definitions import (
     m3fub_to_m3sk, translate_keys_from_fossagrim_to_heureka,
     FORVALTNINGSPLAN_HEADER_ROW, SPECIES_KEY, UNPRODUCTIVE_SPECIES, SPECIES_NAMES,
     HEUREKA_SITE_INDEX_SPECIES, STAND_SOURCES, WEIGHTINGS, MEANS, DEFAULT_STAND_SOURCE, DEFAULT_WEIGHTING,
-    DEFAULT_MEAN, ACTIVE_AREA_KEY, ACTIVE_VOLUME_KEY, HEUREKA_MAX_NOTE_LENGTH)
+    DEFAULT_MEAN, ACTIVE_AREA_KEY, ACTIVE_VOLUME_KEY, TOTAL_AREA_KEY, HEUREKA_MAX_NOTE_LENGTH)
 
 # Non-default Heureka keys that are always exported in addition to heureka_mandatory_standdata_keys
 EXTRA_EXPORT_KEYS = ['PlantDensity', 'UserDefinedVariable2_RotationPeriod', 'UserDefinedVariable3_ThinningYear']
@@ -95,6 +95,42 @@ def weighted_mean(values, weights, geometric=False, label=''):
         raise ValueError('The geometric mean of {} needs values > 0, but got {}'.format(
             label, ', '.join(str(_x) for _x in values[~(values > 0)])))
     return np.exp(np.sum(weights * np.log(values)) / np.sum(weights))
+
+
+def area_and_volume_summary(table, average_over, stand_id_key):
+    """
+    Areas and volumes of each group of stands, to compare the average stands with Excel's totals in the Forvaltning
+    sheet. The stands are grouped by their dominant species, as in the Heureka csv file.
+
+    :param table:
+        pandas DataFrame
+        Stands of the Forvaltning sheet, see read_stands()
+    :param average_over:
+        dict
+        {'Spruce': [stand ids], ...} of the active stands, see get_active_forests_from_stand()
+    :param stand_id_key:
+        str
+    :return:
+        pandas DataFrame with one row per group and the row 'Total', and the columns
+        'Full area [daa]':       productive area of the stands, Excel's Act.area.gran/furu/lauv
+        'Harvested area [daa]':  the harvest adjusted area
+        'ProdArea [ha]':         the same area, as exported to Heureka
+        'Volume [m3fub]':        active volume, Excel's Act.vol
+        'Volume [m3sk]':         the same volume in Heureka's unit
+    """
+    rows = {}
+    for group, stand_ids in average_over.items():
+        stands = table[table[stand_id_key].isin(stand_ids)]
+        rows[group] = [sum(my_float(_x) for _x in stands[key])
+                       for key in (TOTAL_AREA_KEY, ACTIVE_AREA_KEY, ACTIVE_VOLUME_KEY)]
+    sums = pd.DataFrame.from_dict(rows, orient='index', columns=['full', 'harvested', 'volume'])
+    sums.loc['Total'] = sums.sum()
+    return pd.DataFrame({
+        'Full area [daa]': sums['full'],
+        'Harvested area [daa]': sums['harvested'],
+        'ProdArea [ha]': sums['harvested'] * 0.1,
+        'Volume [m3fub]': sums['volume'],
+        'Volume [m3sk]': sums['volume'] * m3fub_to_m3sk})
 
 
 def average_description(source=DEFAULT_STAND_SOURCE, weighting=DEFAULT_WEIGHTING, mean=DEFAULT_MEAN):

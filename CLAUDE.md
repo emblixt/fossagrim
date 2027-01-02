@@ -19,7 +19,7 @@ organised, see `README.md` and `docs/core_design.md`; this file only records thi
   the latest pandas 3 + matplotlib has caught version problems.
 
 ## Tests
-- Run `python -m pytest Fossagrim/unit_tests` (125 tests, all passing).
+- Run `python -m pytest Fossagrim/unit_tests` (126 tests, all passing).
 - `FHF-0094 Forvaltningsplan_t10_v10.xlsx` is a real Forvaltningsplan in the 2026 template, with other column names
   in the Forvaltning sheet (see `docs/core_design.md`). It is also never to be modified. When a new template breaks
   `core/forvaltning.py`, add header aliases in `utils/definitions.py` after checking the Excel formulas behind
